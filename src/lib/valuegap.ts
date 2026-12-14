@@ -180,6 +180,11 @@ function addDays(key: string, n: number) {
 export { addDays };
 
 /** Midnight close: every past day since last open without an entry becomes OTHER_PRIORITIES. */
+/** The view a new visit or a new day opens in: today's view once anything exists, otherwise the intake. */
+export function openingView(d: Pick<AppData, "projects" | "routines">): AppState {
+  return d.projects.length || d.routines.length ? "GATEWAY" : "INTAKE";
+}
+
 export function closeDays(log: LogEntry[], lastOpen: string | null, today: string): LogEntry[] {
   if (!lastOpen || lastOpen >= today) return log;
   const out = [...log];

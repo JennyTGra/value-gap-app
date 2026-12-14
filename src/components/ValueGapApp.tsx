@@ -4,6 +4,7 @@ import AmbitionOverview from "@/components/AmbitionOverview";
 import FocusSession from "@/components/FocusSession";
 import { Button } from "@/components/ui/button";
 import AiKeySettings from "@/components/AiKeySettings";
+import FeedbackNotes from "@/components/FeedbackNotes";
 import WorkSession from "@/components/WorkSession";
 import RoutinesPanel, { TodayRoutines } from "@/components/RoutinesPanel";
 import { generatePlanWithOpenAI, PlanError } from "@/lib/openaiPlan";
@@ -16,7 +17,7 @@ import {
 import {
   type AppData, type AppState, type Project, type Task, type LogEntry,
   emptyData, generatePlan, todaysChoices, shouldTriggerPanic,
-  todayKey, addDays, closeDays, currentPhaseIndex, uid, parkTask, addReflection,
+  todayKey, addDays, closeDays, openingView, currentPhaseIndex, uid, parkTask, addReflection,
   type Routine, completeTask, reopenTask, toggleRoutineStep, closeSession, routinesDue, doneRoutineIds, sessionTracks, ROUTINE_TRACK,
 } from "@/lib/valuegap";
 
@@ -30,6 +31,8 @@ const pageTitle = "text-3xl sm:text-4xl";
 const input = "w-full rounded-xl border bg-background px-4 py-3 text-sm outline-hidden focus:ring-2 focus:ring-ring";
 const fmtDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
 const isFinished = (p: Project) => currentPhaseIndex(p) >= p.phases.length;
+
+const VIEW_NAMES: Record<AppState, string> = { INTAKE: "Skapa plan", GATEWAY: "Dagens vy", ACTIVE_FOCUS: "Fokuspass", COMPLETION_REST: "Avslut" };
 
 export default function ValueGapApp() {
   const [data, setData] = useState<AppData>(emptyData);
@@ -51,8 +54,7 @@ export default function ValueGapApp() {
       if (!alive) return;
       const t = todayKey();
       const d = { ...loadedData, historyLog: closeDays(loadedData.historyLog, loadedData.lastOpenDate, t), lastOpenDate: t };
-      if (!d.projects.length && !d.routines.length) d.appState = "INTAKE";
-      if (d.appState === "ACTIVE_FOCUS") d.appState = "GATEWAY";
+      d.appState = openingView(d);
       setData(d);
       setLoaded(true);
     });
@@ -63,7 +65,8 @@ export default function ValueGapApp() {
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(i); }, []);
   useEffect(() => {
     if (!loaded || data.lastOpenDate === today) return;
-    setData((d) => ({ ...d, historyLog: closeDays(d.historyLog, d.lastOpenDate, today), lastOpenDate: today }));
+    setData((d) => ({ ...d, historyLog: closeDays(d.historyLog, d.lastOpenDate, today), lastOpenDate: today, appState: d.appState === "COMPLETION_REST" ? openingView(d) : d.appState }));
+    setLoopClosed(false);
   }, [today, loaded, data.lastOpenDate]);
 
   const live = data.projects.filter((p) => !p.paused && !isFinished(p));
@@ -256,6 +259,7 @@ export default function ValueGapApp() {
       )}
 
       <AiKeySettings />
+      <FeedbackNotes view={session ? "Arbetspass" : overviewProject ? `Ambitionsöversikt – ${overviewProject.title}` : VIEW_NAMES[data.appState]} />
       {panic && (
         <PanicModal
           projects={live}

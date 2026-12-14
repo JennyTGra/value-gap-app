@@ -14,3 +14,4 @@
 - Keep the work-session timer and stages in WorkSession; it only reports check-offs and the final summary upward, so session state never leaks into navigation.
 - Put routine and session rules (due days, check-off, closing a session) in valuegap helpers and persist routines, sessions and today's routine check-offs as meta rows; this keeps them testable and avoids a schema migration.
 - Keep header and main in one shared `max-w-4xl` shell and use the shared pill `Button` sizes for actions; one width and one button shape keep every screen in proportion.
+- Decide the opening view with `openingView` in valuegap helpers and keep test feedback notes in localStorage through `src/lib/feedback.ts`; feedback must survive an app reset and stay out of the app-data sync.

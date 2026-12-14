@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   generatePlan, todaysChoices, shouldTriggerPanic, closeDays, parkTask, finishTask, addReflection, emptyData,
   routineDueOn, routinesDue, sessionTracks, toggleRoutineStep, doneRoutineIds, completeTask, reopenTask, closeSession,
-  suggestRoutineSteps, SESSION_LENGTHS, ROUTINE_TRACK, type Routine,
+  suggestRoutineSteps, openingView, SESSION_LENGTHS, ROUTINE_TRACK, type Routine,
 } from "./valuegap";
 
 describe("valuegap", () => {
@@ -112,5 +112,14 @@ describe("work sessions and routines", () => {
     ["Visa upp mig på sociala medier", "Promenad", "Skriva dagbok", "Plugga", "Något helt annat"].forEach((n) => {
       suggestRoutineSteps(n).forEach((step) => expect(step).not.toMatch(/\bmin\b/));
     });
+  });
+});
+
+describe("opening view", () => {
+  it("opens today's view when a project or a routine exists, otherwise the intake", () => {
+    const routine: Routine = { id: "r", name: "Morgon", days: [], steps: [], createdAt: "2026-12-14" };
+    expect(openingView(emptyData)).toBe("INTAKE");
+    expect(openingView({ projects: [], routines: [routine] })).toBe("GATEWAY");
+    expect(openingView({ projects: [generatePlan("Skriv en bok", 0, 1, true)], routines: [] })).toBe("GATEWAY");
   });
 });
