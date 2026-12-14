@@ -22,10 +22,12 @@ import {
 
 const card = "rounded-2xl border bg-card shadow-soft";
 const btnPrimary =
-  "inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition hover:bg-primary-hover disabled:opacity-40";
+  "inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 min-h-11 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary-hover active:scale-[0.98] disabled:opacity-40";
 const btnGhost =
-  "inline-flex items-center justify-center gap-2 rounded-full border bg-card px-6 py-3 text-sm font-medium text-foreground transition hover:bg-secondary disabled:opacity-40";
-const eyebrow = "text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground";
+  "inline-flex items-center justify-center gap-2 rounded-full border bg-card px-6 min-h-11 py-2.5 text-sm font-medium text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-40";
+const eyebrow = "text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground";
+const pageTitle = "text-3xl sm:text-4xl";
+const input = "w-full rounded-xl border bg-background px-4 py-3 text-sm outline-hidden focus:ring-2 focus:ring-ring";
 const fmtDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
 const isFinished = (p: Project) => currentPhaseIndex(p) >= p.phases.length;
 
@@ -121,22 +123,22 @@ export default function ValueGapApp() {
   }
 
   return (
-    <div className="min-h-screen pb-20">
-      <header className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 pt-6">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-champagne text-accent-foreground"><Feather size={15} /></span>
-          <span className="truncate text-xl font-medium tracking-tight">Ypper</span>
+    <div className="min-h-screen pb-24">
+      <header className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-5 sm:px-8 sm:pt-7">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-champagne text-accent-foreground"><Feather size={16} /></span>
+          <span className="truncate font-serif text-xl font-medium tracking-tight">Ypper</span>
         </div>
-        <nav aria-label="Snabbåtkomst" className="order-3 flex w-full flex-wrap gap-2 sm:order-none sm:w-auto">
+        <nav aria-label="Snabbåtkomst" className="order-3 -ml-3 flex w-full flex-wrap gap-1 md:order-none md:ml-0 md:w-auto">
           <Button variant="ghost" size="sm" disabled={!resume && !choices[0]} onClick={() => { const task = resume ?? choices[0]; if (task && project) { setSession(null); startTask(task.id, project.id); } }}><Play /> Mitt nästa steg</Button>
           <Button variant="ghost" size="sm" onClick={() => { setMenuTab("archive"); setMenuOpen(true); }}><Lightbulb /> Idé- &amp; Tankearkiv</Button>
         </nav>
-        <div className="flex shrink-0 items-center gap-3">
-          <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex"><Lock size={12} /> Endast lokalt</span>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="hidden items-center gap-1.5 px-2 text-xs text-muted-foreground min-[900px]:inline-flex"><Lock size={12} /> Endast lokalt</span>
           {data.projects.length > 0 && (
             <button onClick={() => setPanic(true)} className="rounded-full px-3 py-1.5 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground">För mycket just nu?</button>
           )}
-          <button aria-label="Öppna menyn" onClick={() => setMenuOpen(true)} className="grid h-9 w-9 place-items-center rounded-full border bg-card hover:bg-secondary"><Menu size={16} /></button>
+          <button aria-label="Öppna menyn" onClick={() => setMenuOpen(true)} className="grid h-10 w-10 place-items-center rounded-full border bg-card transition hover:bg-secondary"><Menu size={17} /></button>
         </div>
       </header>
 
@@ -145,14 +147,14 @@ export default function ValueGapApp() {
           <div className={`${card} animate-slide-down flex flex-wrap items-center gap-4 px-5 py-4`}>
             <span className="text-lg">Hej. Är du redo nu?</span>
             <div className="flex gap-2">
-              <button className={btnPrimary + " py-2"} onClick={() => setData((d) => ({ ...d, snoozeUntil: null, appState: "ACTIVE_FOCUS" }))}>Ja, kör</button>
-              <button className={btnGhost + " py-2"} onClick={() => setData((d) => ({ ...d, snoozeUntil: Date.now() + 30 * 60000 }))}>30 min till</button>
+              <button className={btnPrimary} onClick={() => setData((d) => ({ ...d, snoozeUntil: null, appState: "ACTIVE_FOCUS" }))}>Ja, kör</button>
+              <button className={btnGhost} onClick={() => setData((d) => ({ ...d, snoozeUntil: Date.now() + 30 * 60000 }))}>30 min till</button>
             </div>
           </div>
         </div>
       )}
 
-      <main className={`mx-auto px-6 ${overviewProject ? "max-w-5xl pt-6" : "max-w-3xl pt-8"}`}>
+      <main className="mx-auto max-w-4xl px-5 pt-10 sm:px-8 sm:pt-14">
         {session && (
           <WorkSession
             tracks={tracks} initialTrack={session.track} projects={live} routines={dueRoutines} routineDone={routineDone} today={today}
@@ -230,7 +232,7 @@ export default function ValueGapApp() {
         )}
       </main>
 
-      {loopClosed && <div className="fixed inset-0 z-50 grid place-items-center bg-background/70 p-6 backdrop-blur-sm"><div role="dialog" aria-modal="true" aria-label="Loopen är stängd" className="w-full max-w-lg rounded-lg border bg-card p-8 shadow-soft"><p className={eyebrow}>Loopen är stängd</p><h2 className="mt-4 text-2xl">Bra jobbat idag!</h2><ul className="my-5 space-y-2">{data.historyLog.filter((e) => e.date === today && e.status === "COMPLETED" && e.ambitionId === completionProject?.id).map((e, i) => <li key={i} className="flex gap-2"><Check size={16} />{e.taskName}</li>)}</ul><div className="flex flex-wrap gap-3"><Button variant="outline" onClick={() => { setLoopClosed(false); setOverviewId(completionProject?.id ?? null); }}>Tillbaka till översikten</Button><Button onClick={() => { setLoopClosed(false); go("GATEWAY"); setClosed(true); }}>Låt skärmen vila</Button></div></div></div>}
+      {loopClosed && <div className="fixed inset-0 z-50 grid place-items-center bg-background/70 p-6 backdrop-blur-sm"><div role="dialog" aria-modal="true" aria-label="Loopen är stängd" className="animate-fade-up w-full max-w-lg rounded-2xl border bg-card p-8 shadow-soft sm:p-10"><p className={eyebrow}>Loopen är stängd</p><h2 className="mt-4 text-2xl sm:text-3xl">Bra jobbat idag!</h2><ul className="my-6 space-y-2.5">{data.historyLog.filter((e) => e.date === today && e.status === "COMPLETED" && e.ambitionId === completionProject?.id).map((e, i) => <li key={i} className="flex items-start gap-2.5"><Check size={16} className="mt-1 shrink-0 text-success-deep" /><span className="min-w-0">{e.taskName}</span></li>)}</ul><div className="flex flex-wrap gap-3"><Button variant="outline" onClick={() => { setLoopClosed(false); setOverviewId(completionProject?.id ?? null); }}>Tillbaka till översikten</Button><Button onClick={() => { setLoopClosed(false); go("GATEWAY"); setClosed(true); }}>Låt skärmen vila</Button></div></div></div>}
 
       {menuOpen && (
         <SideMenu
@@ -341,12 +343,12 @@ function Intake({ onApprove, canCancel, onCancel, onIdea }: { onApprove: (p: Pro
     return (
       <section className="animate-fade-up mx-auto max-w-2xl">
         <p className={eyebrow}>Steg 1 av 4 · Projekt & ambition</p>
-        <h1 className="mt-3 text-3xl sm:text-4xl">Skapa din plan</h1>
-        <p className="mt-6 text-lg font-medium">Vad för projekt vill du skapa eller färdigställa?</p>
+        <h1 className={pageTitle + " mt-3"}>Skapa din plan</h1>
+        <p className="mt-8 text-lg font-medium">Vad för projekt vill du skapa eller färdigställa?</p>
         <textarea
           autoFocus rows={4} value={dump} onChange={(e) => setDump(e.target.value)}
           placeholder="t.ex. Genomföra min huvudambition och färdigställa underlaget"
-          className={`${card} mt-6 w-full resize-y p-6 text-base leading-relaxed outline-none focus:ring-2 focus:ring-ring`}
+          className={`${card} mt-4 w-full resize-y p-6 text-base leading-relaxed outline-hidden focus:ring-2 focus:ring-ring`}
         />
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
           {canCancel ? <button className="text-sm text-muted-foreground" onClick={onCancel}>Avbryt</button> : <span />}
@@ -362,25 +364,23 @@ function Intake({ onApprove, canCancel, onCancel, onIdea }: { onApprove: (p: Pro
     const isOther = domain === DOMAINS.length - 1;
     const ready = domain !== null && (!isOther || domainCustom.trim().length > 0) && bandwidth !== null;
     return (
-      <section className={`${card} animate-fade-up mx-auto max-w-xl p-8 sm:p-10`}>
+      <section className={`${card} animate-fade-up mx-auto max-w-2xl p-6 sm:p-10`}>
         <p className={eyebrow}>Steg 2 av 4 · Din vardag</p>
         <Choice label="Vilket livsområde hör projektet till?" options={DOMAINS} value={domain} onChange={setDomain} />
         {isOther && (
           <input autoFocus value={domainCustom} onChange={(e) => setDomainCustom(e.target.value)} placeholder="t.ex. Renovering, hälsa, flytt"
             aria-label="Beskriv livsområdet"
-            className="mt-3 w-full rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
+            className={input + " mt-3"} />
         )}
-        <fieldset className="mt-8">
+        <fieldset className="mt-10">
           <legend className="text-lg font-medium">Var befinner du dig idag?</legend>
           <p className="mt-1 text-sm text-muted-foreground">En mening räcker – t.ex. "bara en idé än så länge" eller "halvvägs men fast".</p>
           <input value={currentState} onChange={(e) => setCurrentState(e.target.value)} placeholder="t.ex. Har ett utkast som legat i tre månader"
             aria-label="Nuläge"
-            className="mt-3 w-full rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
+            className={input + " mt-3"} />
         </fieldset>
-        <div className="mt-8">
-          <Choice label="Hur mycket fokusenergi har du per dag just nu?" options={BANDWIDTH} value={bandwidth} onChange={setBandwidth} />
-        </div>
-        <div className="mt-10 flex items-center justify-between">
+        <Choice label="Hur mycket fokusenergi har du per dag just nu?" options={BANDWIDTH} value={bandwidth} onChange={setBandwidth} />
+        <div className="mt-12 flex items-center justify-between">
           <button className="text-sm text-muted-foreground" onClick={() => setStep("dump")}>Tillbaka</button>
           <button className={btnPrimary} disabled={!ready} onClick={() => setStep("q")}>Vidare <ArrowRight size={16} /></button>
         </div>
@@ -391,15 +391,15 @@ function Intake({ onApprove, canCancel, onCancel, onIdea }: { onApprove: (p: Pro
   if (step === "q") {
     const ready = drive !== null && priority !== null && pitfall !== null;
     return (
-      <section className={`${card} animate-fade-up mx-auto max-w-xl p-8 sm:p-10`}>
+      <section className={`${card} animate-fade-up mx-auto max-w-2xl p-6 sm:p-10`}>
         <p className={eyebrow}>Steg 3 av 4 · Tre frågor</p>
         <Choice label="Varför måste det här projektet existera i världen?" options={DRIVES} value={drive} onChange={setDrive} />
-        <fieldset className="mt-8">
+        <fieldset className="mt-10">
           <legend className="text-lg font-medium">Hur viktigt är det att påbörja eller bli klar med det här projektet?</legend>
-          <div className="mt-3 grid grid-cols-10 gap-1.5">
+          <div className="mt-4 grid grid-cols-5 gap-2 sm:grid-cols-10">
             {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
               <button key={n} onClick={() => setPriority(n)}
-                className={`aspect-square rounded-lg border text-sm transition active:scale-[0.96] ${priority === n ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-secondary"}`}>
+                className={`h-11 rounded-xl border text-sm tabular-nums transition active:scale-[0.96] ${priority === n ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-secondary"}`}>
                 {n}
               </button>
             ))}
@@ -412,7 +412,7 @@ function Intake({ onApprove, canCancel, onCancel, onIdea }: { onApprove: (p: Pro
           )}
         </fieldset>
         <Choice label="Vad brukar stanna av dina byggen innan mållinjen?" options={PITFALLS} value={pitfall} onChange={setPitfall} />
-        <div className="mt-10 flex items-center justify-between">
+        <div className="mt-12 flex items-center justify-between">
           <button className="text-sm text-muted-foreground" onClick={() => setStep("domain")}>Tillbaka</button>
           <button className={btnPrimary} disabled={!ready} onClick={() => setStep("context")}>Vidare <ArrowRight size={16} /></button>
         </div>
@@ -424,13 +424,13 @@ function Intake({ onApprove, canCancel, onCancel, onIdea }: { onApprove: (p: Pro
     return (
       <section className="animate-fade-up mx-auto max-w-2xl">
         <p className={eyebrow}>Steg 4 av 4 · Första mikrosteget</p>
-        <h1 className="mt-3 text-3xl">Skriv ett första mikrosteg (&lt; 5 min) för att skapa omedelbart momentum</h1>
+        <h1 className="mt-3 text-2xl leading-snug sm:text-3xl">Skriv ett första mikrosteg (&lt; 5 min) för att skapa omedelbart momentum</h1>
         <input autoFocus value={micro} onChange={(e) => setMicro(e.target.value)} placeholder="t.ex. Skriv en rå rubrik i utkastet"
-          className={`${card} mt-6 w-full p-5 text-base outline-none focus:ring-2 focus:ring-ring`} />
+          className={`${card} mt-8 w-full px-6 py-5 text-base outline-hidden focus:ring-2 focus:ring-ring`} />
         <p className="mt-8 text-sm font-medium">Måldatum (Valfritt)</p>
         <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} aria-label="Måldatum"
-          className="mt-2 rounded-xl border bg-card px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
-        <div className="mt-10 flex items-center justify-between gap-4">
+          className="mt-2 rounded-xl border bg-card px-4 py-3 text-sm outline-hidden focus:ring-2 focus:ring-ring" />
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-4">
           <button className="text-sm text-muted-foreground" onClick={() => setStep("q")}>Tillbaka</button>
           <button className={btnPrimary} disabled={!micro.trim() || aiLoading} onClick={() => build(true)}>
             {aiLoading ? <><Loader2 size={16} className="animate-spin" /> Bryter ner din ambition i 4 lugna faser…</> : <>Skapa din plan & Se nästa steg <ArrowRight size={16} /></>}
@@ -459,37 +459,37 @@ function Intake({ onApprove, canCancel, onCancel, onIdea }: { onApprove: (p: Pro
         <input autoFocus defaultValue={plan.title} aria-label="Redigera mål"
           onBlur={(e) => { if (e.target.value.trim()) setPlan({ ...plan, title: e.target.value.trim() }); setEditing(null); }}
           onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          className="mt-2 w-full rounded-lg border bg-background px-3 py-2 text-2xl outline-none focus:ring-2 focus:ring-ring" />
+          className="mt-3 w-full rounded-xl border bg-card px-4 py-2 font-serif text-2xl tracking-tight outline-hidden focus:ring-2 focus:ring-ring sm:text-3xl" />
       ) : (
-        <h1 className="mt-2 flex items-start gap-3 text-3xl sm:text-4xl">
-          <span>{plan.title}</span>
-          <button className="mt-2 inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => setEditing("title")}><Pencil size={12} /> Redigera</button>
+        <h1 className={pageTitle + " mt-3 flex items-start gap-4"}>
+          <span className="min-w-0">{plan.title}</span>
+          <button className="mt-2.5 inline-flex shrink-0 items-center gap-1.5 font-sans text-xs font-normal tracking-normal text-muted-foreground hover:text-foreground" onClick={() => setEditing("title")}><Pencil size={12} /> Redigera</button>
         </h1>
       )}
-      <p className="mt-2 text-sm text-muted-foreground">
-        {plan.budget}{plan.deadline ? ` · Deadline ${fmtDate(plan.deadline)}` : " · Ingen fast deadline"}
+      <p className="mt-3 text-sm text-muted-foreground">
+        {[plan.budget, plan.deadline ? `Deadline ${fmtDate(plan.deadline)}` : "Ingen fast deadline"].filter(Boolean).join(" · ")}
       </p>
-      <p className="mt-6 border-y py-3 text-sm text-muted-foreground">Planen är ett utkast – du kan justera eller byta ut alla steg när du vill</p>
-      <ol className="mt-6 grid gap-4 sm:grid-cols-2">
+      <p className="mt-8 rounded-xl bg-secondary px-4 py-3 text-sm text-muted-foreground">Planen är ett utkast – du kan justera eller byta ut alla steg när du vill</p>
+      <ol className="mt-6 grid gap-4 md:grid-cols-3">
         {plan.phases.map((ph, pi) => (
-          <li key={ph.id} className={`${card} p-6 ${pi === 0 ? "sm:col-span-2" : ""}`}>
+          <li key={ph.id} className={`${card} p-6 ${pi === 0 ? "sm:p-7 md:col-span-3" : ""}`}>
             <div className="flex items-center gap-3">
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-champagne text-xs font-medium text-accent-foreground">{pi + 1}</span>
               <h2 className="text-xl">{ph.title.split(" · ")[1]}</h2>
             </div>
-            <ul className="mt-4 space-y-2.5">
+            <ul className="mt-5 space-y-3">
               {ph.tasks.filter((t) => t.id !== first.id).map((t) => (
-                <li key={t.id} className="flex items-start gap-2 text-sm">
-                  <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-sand-deep" />
+                <li key={t.id} className="flex items-start gap-2.5 text-sm leading-relaxed">
+                  <span className="mt-2.5 h-1 w-1 shrink-0 rounded-full bg-sand-deep" />
                   {editing === t.id ? (
                     <input autoFocus defaultValue={t.title}
                       onBlur={(e) => { if (e.target.value.trim()) rename(t.id, e.target.value.trim()); setEditing(null); }}
                       onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-                      className="min-w-0 flex-1 rounded-md border bg-background px-2 py-1 outline-none focus:ring-2 focus:ring-ring" />
+                      className="min-w-0 flex-1 rounded-lg border bg-background px-2.5 py-1 outline-hidden focus:ring-2 focus:ring-ring" />
                   ) : (
                     <>
                       <span className="min-w-0 flex-1">{t.title}</span>
-                      <button aria-label="Redigera" className="shrink-0 text-muted-foreground hover:text-foreground" onClick={() => setEditing(t.id)}><Pencil size={12} /></button>
+                      <button aria-label="Redigera" className="mt-1 shrink-0 text-muted-foreground/70 hover:text-foreground" onClick={() => setEditing(t.id)}><Pencil size={13} /></button>
                     </>
                   )}
                 </li>
@@ -498,15 +498,15 @@ function Intake({ onApprove, canCancel, onCancel, onIdea }: { onApprove: (p: Pro
             {pi === 0 && (
               <div className="mt-6 rounded-xl bg-champagne/60 p-5">
                 <p className="text-lg">Vill du ta ett första mikrosteg?</p>
-                <p className="mt-2 flex items-center gap-2 text-sm"><Clock size={13} className="shrink-0 text-sand-deep" /> {first.title} <span className="text-muted-foreground">· &lt; 5 min</span></p>
+                <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"><Clock size={14} className="shrink-0 text-sand-deep" /> <span className="min-w-0">{first.title}</span> <span className="text-muted-foreground">· &lt; 5 min</span></p>
               </div>
             )}
           </li>
         ))}
       </ol>
-      <div className="mt-10 flex flex-wrap justify-between gap-3">
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
         <button className={btnGhost} onClick={() => setStep("q")}>Justera val</button>
-        <div className="flex flex-wrap items-center gap-3"><Button variant="ghost" onClick={() => onApprove(plan, false)}>Spara och börja senare</Button><Button className="h-auto whitespace-normal px-6 py-3" onClick={() => onApprove(plan, true)}>Ta första steget nu (5 min) <ArrowRight size={16} /></Button></div>
+        <div className="flex flex-wrap items-center gap-2"><Button variant="ghost" size="lg" className="h-11 px-5 text-sm" onClick={() => onApprove(plan, false)}>Spara och börja senare</Button><Button className="h-auto min-h-11 whitespace-normal px-6 py-2.5" onClick={() => onApprove(plan, true)}>Ta första steget nu (5 min) <ArrowRight size={16} /></Button></div>
       </div>
     </section>
   );
@@ -514,16 +514,16 @@ function Intake({ onApprove, canCancel, onCancel, onIdea }: { onApprove: (p: Pro
 
 function Choice({ label, options, value, onChange }: { label: string; options: string[]; value: number | null; onChange: (i: number) => void }) {
   return (
-    <fieldset className="mt-8">
+    <fieldset className="mt-10 first-of-type:mt-6">
       <legend className="text-lg font-medium">{label}</legend>
-      <div className="mt-3 grid gap-2">
+      <div className={`mt-4 grid gap-2 ${options.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
         {options.map((opt, i) => (
           <button key={opt} onClick={() => onChange(i)}
-            className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm transition ${value === i ? "border-sand-deep bg-champagne/60" : "bg-background hover:bg-secondary"}`}>
-            <span className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border ${value === i ? "border-primary bg-primary text-primary-foreground" : ""}`}>
+            className={`flex items-start gap-3 rounded-xl border px-4 py-3.5 text-left text-sm transition ${value === i ? "border-sand-deep bg-champagne/60" : "bg-background hover:bg-secondary"}`}>
+            <span className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border ${value === i ? "border-primary bg-primary text-primary-foreground" : ""}`}>
               {value === i && <Check size={10} />}
             </span>
-            <span>{opt.split("|")[0]}{opt.includes("|") && <span className="mt-0.5 block text-xs text-muted-foreground">{opt.split("|")[1]}</span>}</span>
+            <span className="min-w-0 font-medium">{opt.split("|")[0]}{opt.includes("|") && <span className="mt-1 block text-xs font-normal leading-relaxed text-muted-foreground">{opt.split("|")[1]}</span>}</span>
           </button>
         ))}
       </div>
@@ -552,7 +552,7 @@ function Gateway(props: {
   if (!project) {
     return (
       <section className="animate-fade-up text-center">
-        <h1 className="text-3xl">Alla projekt vilar just nu.</h1>
+        <h1 className={pageTitle}>Alla projekt vilar just nu.</h1>
         <p className="mt-3 text-muted-foreground">Det är helt i sin ordning. Du hittar dem i menyn när du vill.</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           {props.onSession && <button className={btnPrimary} onClick={props.onSession}><Timer size={15} /> Starta arbetspass</button>}
@@ -565,10 +565,10 @@ function Gateway(props: {
 
   return (
     <section className="animate-fade-up">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <Sun size={20} className="text-sand-deep" />
-          <h1 className="mt-4 max-w-2xl text-2xl leading-snug sm:text-3xl">Dina nästa steg</h1>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
+        <div className="min-w-0">
+          <p className={eyebrow + " flex items-center gap-2"}><Sun size={14} className="text-sand-deep" /> Idag</p>
+          <h1 className={pageTitle + " mt-3"}>Dina nästa steg</h1>
         </div>
         {props.onSession && <button className={btnPrimary} onClick={props.onSession}><Timer size={15} /> Starta arbetspass</button>}
       </div>
@@ -577,53 +577,53 @@ function Gateway(props: {
         <button className="inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground" onClick={props.onOverview}><Target size={12} /> Ambitionsöversikt</button>
       </p>
 
-      {props.resume && <div className="mt-5 border-l-2 border-accent pl-4"><p className={eyebrow}>Påbörjat · {props.resume.title}</p><p className="mt-2 text-sm">Här var du: {props.resume.resumeNote || "Du påbörjade det här steget."} – Vill du fortsätta?</p><Button className="mt-3" onClick={() => props.resume && props.onStart(props.resume.id)}>Fortsätt steget <Play size={14} /></Button></div>}
+      {props.resume && <div className="mt-8 rounded-2xl border border-sand-deep/30 bg-champagne/40 p-5 sm:p-6"><p className={eyebrow}>Påbörjat · {props.resume.title}</p><p className="mt-2 text-sm">Här var du: {props.resume.resumeNote || "Du påbörjade det här steget."} – Vill du fortsätta?</p><Button className="mt-4" onClick={() => props.resume && props.onStart(props.resume.id)}>Fortsätt steget <Play size={14} /></Button></div>}
 
       {restedToday ? (
-        <div className={`${card} mt-10 p-8 text-center`}>
+        <div className={`${card} mt-8 px-6 py-12 text-center`}>
           <Leaf className="mx-auto text-sand-deep" size={20} />
           <p className="mt-4 text-2xl">Du har gjort det bra idag!</p>
           <p className="mt-2 text-sm text-muted-foreground">Planerad återhämtning. En vilodag bevarar din kognitiva energi.</p>
         </div>
       ) : !choices.length ? (
-        <div className={`${card} mt-10 p-8 text-center`}>
+        <div className={`${card} mt-8 px-6 py-12 text-center`}>
           <p className="text-2xl">Inget väntar på dig idag.</p>
           <p className="mt-2 text-sm text-muted-foreground">Stegen ligger lugnt kvar till sin dag.</p>
         </div>
       ) : (
         <>
-          <div className={`mt-6 grid gap-4 sm:grid-cols-2 transition-opacity duration-700 ${snoozed ? "opacity-50" : ""}`}>
+          <div className={`mt-8 grid gap-4 sm:grid-cols-2 transition-opacity duration-700 ${snoozed ? "opacity-50" : ""}`}>
             {ordered.map((t) => {
               const on = selected === t.id;
               if (editing === t.id) {
                 return (
-                  <div key={t.id} className={`${card} p-6`}>
+                  <div key={t.id} className={`${card} p-6 sm:p-7`}>
                     <input autoFocus defaultValue={t.title} aria-label="Redigera steg"
                       onBlur={(e) => { if (e.target.value.trim()) props.onRename(t.id, e.target.value.trim()); setEditing(null); }}
                       onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-                      className="w-full rounded-lg border bg-background px-3 py-2 text-lg outline-none focus:ring-2 focus:ring-ring" />
+                      className="w-full rounded-xl border bg-background px-4 py-3 text-lg outline-hidden focus:ring-2 focus:ring-ring" />
                   </div>
                 );
               }
               return (
                 <div key={t.id}
-                  className={`${card} cursor-pointer p-6 text-left transition ${on ? "border-sand-deep ring-2 ring-accent" : "hover:-translate-y-0.5"}`}>
+                  className={`${card} flex flex-col p-6 text-left transition sm:p-7 ${on ? "border-sand-deep ring-2 ring-accent" : "hover:-translate-y-0.5"}`}>
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-xs text-muted-foreground"><Clock size={11} />&lt; 5 min</span>
-                    <span className="flex items-center gap-2">
-                      <button aria-label="Redigera" className="text-muted-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); setEditing(t.id); }}><Pencil size={13} /></button>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs text-muted-foreground"><Clock size={12} />&lt; 5 min</span>
+                    <span className="flex items-center gap-3">
+                      <button aria-label="Redigera" className="text-muted-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); setEditing(t.id); }}><Pencil size={14} /></button>
                       <span className={`grid h-5 w-5 place-items-center rounded-full border ${on ? "border-primary bg-primary text-primary-foreground" : ""}`}>{on && <Check size={12} />}</span>
                     </span>
                   </div>
-                  <p className="mt-4 min-h-14 text-xl leading-snug">{t.title}</p>
-                  <Button className="mt-5 h-auto w-full whitespace-normal py-3" onClick={() => props.onStart(t.id)}>Jag vill ta ett mikrosteg! <ArrowRight size={14} /></Button>
-                  <Button variant="link" className="mt-1 h-auto w-full whitespace-normal text-xs text-muted-foreground" onClick={() => { setSelected(t.id); setMenu(!menu); }}>Börja senare (skuldfri förskjutning)</Button>
+                  <p className="mt-5 flex-1 font-serif text-xl leading-snug tracking-tight">{t.title}</p>
+                  <Button className="mt-7 h-auto min-h-11 w-full whitespace-normal py-2.5" onClick={() => props.onStart(t.id)}>Jag vill ta ett mikrosteg! <ArrowRight size={14} /></Button>
+                  <Button variant="link" className="mt-2 h-auto w-full whitespace-normal py-1.5 text-xs font-normal text-muted-foreground" onClick={() => { setSelected(t.id); setMenu(!menu); }}>Börja senare (skuldfri förskjutning)</Button>
                 </div>
               );
             })}
           </div>
           {choices.length > 1 && !snoozed && (
-            <button className="mt-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground" onClick={() => setSwapped(!swapped)}>
+            <button className="mt-4 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground" onClick={() => setSwapped(!swapped)}>
               <ArrowUpDown size={12} /> Byt ordning
             </button>
           )}
@@ -650,7 +650,7 @@ function Gateway(props: {
         </>
       )}
       <TodayRoutines routines={props.routines} done={props.routineDone} onToggle={props.onToggleRoutine} />
-      <button className="mt-8 inline-flex items-center gap-1.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={props.onRoutines}><Repeat size={12} /> Rutiner &amp; Närvaro</button>
+      <button className="mt-8 inline-flex items-center gap-2 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={props.onRoutines}><Repeat size={14} /> Rutiner &amp; Närvaro</button>
     </section>
   );
 }
@@ -729,29 +729,31 @@ function Completion({ data, today, project, onNext, onReflect, onClose }: { data
     <section className="animate-fade-up">
       <div className="text-center">
         <div className="mx-auto h-20 w-20 rounded-full bg-success-soft animate-ring" />
-        <h1 className="mx-auto mt-10 max-w-lg text-3xl leading-snug sm:text-4xl">Bra gjort! Ett första steg framåt</h1>
-        <div className="mx-auto mt-8 max-w-lg text-left">
+        <h1 className={pageTitle + " mx-auto mt-10 max-w-lg"}>Bra gjort! Ett första steg framåt</h1>
+        <div className="mx-auto mt-10 max-w-lg text-left">
           <label htmlFor="reflection" className="text-sm font-medium">Lärde du dig något eller fick du ny inspiration?</label>
-          <textarea id="reflection" value={reflection} onChange={(e) => { setReflection(e.target.value); setSaved(false); }} rows={3} placeholder="Valfritt…" className="mt-3 w-full rounded-lg border bg-card p-4 outline-none focus:ring-2 focus:ring-ring" />
+          <textarea id="reflection" value={reflection} onChange={(e) => { setReflection(e.target.value); setSaved(false); }} rows={3} placeholder="Valfritt…" className="mt-3 w-full rounded-xl border bg-card p-4 text-sm leading-relaxed outline-hidden focus:ring-2 focus:ring-ring" />
           <div className="mt-2 flex items-center justify-between gap-3"><span role="status" className="text-xs text-muted-foreground">{saved ? "Sparat till ambitionens anteckningar" : project?.title}</span><Button variant="ghost" size="sm" disabled={!reflection.trim()} onClick={save}><Save /> Spara</Button></div>
         </div>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Button disabled={!next} onClick={() => { save(); onNext(); }}>Ta nästa steg <ArrowRight size={14} /></Button>
-          <Button variant="outline" className="h-auto whitespace-normal py-2" onClick={() => { save(); onClose(); }}>Stäng loopen – bra jobbat idag!</Button>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Button size="lg" className="h-11 px-6 text-sm" disabled={!next} onClick={() => { save(); onNext(); }}>Ta nästa steg <ArrowRight size={14} /></Button>
+          <Button variant="outline" className="h-auto min-h-11 whitespace-normal px-6 py-2.5" onClick={() => { save(); onClose(); }}>Stäng loopen – bra jobbat idag!</Button>
         </div>
       </div>
 
-      <div className={`${card} mt-14 p-6`}>
+      <div className="mt-16 grid gap-4 sm:grid-cols-3">
+      <div className={`${card} p-6 sm:p-7`}>
         <p className={eyebrow}>Aktiverade planer</p>
-        <p className="mt-3 text-4xl font-light">{started}</p>
+        <p className="mt-4 font-serif text-5xl font-light tabular-nums tracking-tight">{started}</p>
       </div>
 
-      <div className={`${card} mt-4 p-6`}>
-        <div className="mb-3 flex items-center justify-between">
+      <div className={`${card} min-w-0 p-6 sm:col-span-2 sm:p-7`}>
+        <div className="mb-3 flex items-center justify-between gap-3">
           <p className={eyebrow}>Senast gjort</p>
           <RangeToggle range={range} setRange={setRange} />
         </div>
         <HistoryList log={data.historyLog} today={today} range={range} />
+      </div>
       </div>
     </section>
   );
@@ -773,13 +775,13 @@ function AmbitionCard({ p, onEdit, onPause, onResume }: {
   const { done, total, pct } = progressOf(p);
   const fin = isFinished(p);
   return (
-    <div className="rounded-xl border bg-card p-4 text-sm">
+    <div className="rounded-2xl border bg-card p-5 text-sm">
       {editing ? (
         <div className="grid gap-2">
           <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Titel"
-            className="rounded-lg border bg-background px-3 py-2 outline-none focus:ring-2 focus:ring-ring" />
+            className="rounded-xl border bg-background px-4 py-2.5 outline-hidden focus:ring-2 focus:ring-ring" />
           <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} aria-label="Måldatum"
-            className="rounded-lg border bg-background px-3 py-2 outline-none focus:ring-2 focus:ring-ring" />
+            className="rounded-xl border bg-background px-4 py-2.5 outline-hidden focus:ring-2 focus:ring-ring" />
           <div className="flex justify-end gap-3 text-xs">
             <button className="text-muted-foreground" onClick={() => setEditing(false)}>Avbryt</button>
             <button className="font-medium underline underline-offset-4" onClick={() => { onEdit({ title: title.trim() || p.title, deadline: deadline || null }); setEditing(false); }}>Spara</button>
@@ -842,14 +844,14 @@ function SideMenu(props: {
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-foreground/15 backdrop-blur-[2px] animate-fade-up" onClick={props.onClose}>
-      <aside role="dialog" aria-label="Meny" onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-sm flex-col border-l bg-background shadow-soft">
+      <aside role="dialog" aria-label="Meny" onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-md flex-col border-l bg-background shadow-soft">
         <div className="flex items-center justify-between border-b px-6 py-5">
           {tab ? (
             <button className="text-sm text-muted-foreground hover:text-foreground" onClick={() => setTab(null)}>← Meny</button>
           ) : <span className="text-lg font-medium">Meny</span>}
           <button aria-label="Stäng menyn" onClick={props.onClose} className="text-muted-foreground hover:text-foreground"><X size={18} /></button>
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-6">
+        <div className="flex-1 overflow-y-auto px-6 py-7">
           {!tab && (
             <>
               <button className={btnPrimary + " w-full"} onClick={props.onNew}><Plus size={15} /> Ny ambition</button>
@@ -868,10 +870,10 @@ function SideMenu(props: {
           {current && <h2 className="mb-5 text-xl">{current[1]}</h2>}
 
           {tab === "ambitions" && (
-            <div className="grid gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
               {data.projects.length ? data.projects.map((p) => (
-                <div key={p.id} className="grid gap-2">
-                <button onClick={() => props.onOpen(p.id)} className="inline-flex items-center justify-between rounded-xl border bg-card px-4 py-3 text-left text-sm hover:bg-secondary">
+                <div key={p.id} className="grid grid-cols-[minmax(0,1fr)] gap-2">
+                <button onClick={() => props.onOpen(p.id)} className="inline-flex items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-3.5 text-left text-sm hover:bg-secondary">
                   <span className="truncate font-medium">{p.title}</span><span className="shrink-0 text-xs text-muted-foreground">Öppna översikt →</span>
                 </button>
                 <AmbitionCard p={p} onEdit={(patch) => props.onEdit(p.id, patch)} onPause={() => props.onPause(p.id)} onResume={() => props.onResume(p.id)} />
@@ -905,8 +907,8 @@ function SideMenu(props: {
               <div className="mt-4 flex gap-2">
                 <input value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="Ny idé…"
                   onKeyDown={(e) => { if (e.key === "Enter" && idea.trim()) { props.onIdea(idea.trim()); setIdea(""); } }}
-                  className="min-w-0 flex-1 rounded-xl border bg-card px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring" />
-                <button className={btnGhost + " px-4 py-2.5"} disabled={!idea.trim()} onClick={() => { props.onIdea(idea.trim()); setIdea(""); }}>Spara</button>
+                  className="min-w-0 flex-1 rounded-xl border bg-card px-4 py-2.5 text-sm outline-hidden focus:ring-2 focus:ring-ring" />
+                <button className={btnGhost + " px-5"} disabled={!idea.trim()} onClick={() => { props.onIdea(idea.trim()); setIdea(""); }}>Spara</button>
               </div>
               <ul className="mt-5 grid gap-2">
                 {archive.length ? archive.map((i) => (
@@ -987,7 +989,7 @@ function PanicModal({ projects, onPause, onContinue, onCancel }: {
   const [choosing, setChoosing] = useState(false);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/20 px-4 backdrop-blur-sm animate-fade-up" role="dialog" aria-modal="true" aria-labelledby="panic-title">
-      <div className={`${card} relative w-full max-w-md p-8`}>
+      <div className={`${card} relative w-full max-w-md p-8 sm:p-9`}>
         <button aria-label="Stäng" className="absolute right-4 top-4 text-muted-foreground hover:text-foreground" onClick={onCancel}><X size={16} /></button>
         <ShieldCheck className="text-sand-deep" size={22} />
         <h2 id="panic-title" className="mt-4 text-2xl">Känns det mycket just nu?</h2>

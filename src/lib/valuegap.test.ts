@@ -108,4 +108,9 @@ describe("work sessions and routines", () => {
       expect(steps.length).toBeLessThanOrEqual(4);
     });
   });
+  it("routine suggestions carry no time limit", () => {
+    ["Visa upp mig på sociala medier", "Promenad", "Skriva dagbok", "Plugga", "Något helt annat"].forEach((n) => {
+      suggestRoutineSteps(n).forEach((step) => expect(step).not.toMatch(/\bmin\b/));
+    });
+  });
 });

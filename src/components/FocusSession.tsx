@@ -33,41 +33,42 @@ export default function FocusSession({ task, projectTitle, scratch, setScratch, 
   useEffect(() => { if (!saved) return; const t = setTimeout(() => setSaved(false), 2200); return () => clearTimeout(t); }, [saved]);
   return (
     <section className="animate-fade-up mx-auto max-w-2xl">
-      <p className="text-center text-xs font-medium uppercase tracking-widest text-muted-foreground">{projectTitle}</p>
-      <h1 className="mt-6 text-center text-3xl leading-tight sm:text-4xl">{task.title}</h1>
-      <div className="mt-10 flex flex-col items-center gap-3">
-        <div className="flex items-center gap-5">
-          <span role="timer" aria-label="Återstående tid" className="w-24 text-center text-2xl font-light tabular-nums text-muted-foreground">{String(Math.floor(left / 60)).padStart(2, "0")}:{String(left % 60).padStart(2, "0")}</span>
-          <Button variant="outline" onClick={() => setParking(true)}><Pause /> Parkera</Button>
-        </div>
-        <div className="flex gap-1" aria-label="Passlängd">
+      <p className="text-center text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">{projectTitle}</p>
+      <h1 className="mt-5 text-center text-3xl sm:text-4xl">{task.title}</h1>
+      <div className="mt-10 flex flex-col items-center gap-5">
+        <div className="flex flex-col items-center gap-5">
+          <span role="timer" aria-label="Återstående tid" className="text-center font-serif text-6xl font-light tabular-nums tracking-tight">{String(Math.floor(left / 60)).padStart(2, "0")}:{String(left % 60).padStart(2, "0")}</span>
+          </div>
+        <div className="flex flex-wrap items-center justify-center gap-1" aria-label="Passlängd">
           {[5, 15, 25, 45].map((m) => <Button key={m} variant={length === m ? "secondary" : "ghost"} size="sm" aria-pressed={length === m} onClick={() => restart(m)}>{m} min</Button>)}
+          <span className="mx-2 hidden h-5 w-px bg-border sm:block" />
+          <Button variant="outline" size="sm" onClick={() => setParking(true)}><Pause /> Parkera</Button>
         </div>
       </div>
-      {left === 0 && <div role="status" className="mt-8 border-y py-6 text-center">
+      {left === 0 && <div role="status" className="mt-10 rounded-2xl border bg-success-soft px-6 py-7 text-center">
         <p className="mb-4 font-medium">Fokuspasset är slut. Vad känns rätt nu?</p>
         <div className="flex flex-wrap justify-center gap-3">
           <Button onClick={() => restart(length)}>Jag är i flow – fortsätt fokuspass</Button>
           <Button variant="outline" onClick={onComplete}>Klar med steget</Button>
         </div>
       </div>}
-      <div className="mt-12 rounded-lg border bg-card">
-        <div className="flex items-center justify-between gap-2 border-b px-5 py-3 text-xs text-muted-foreground">
+      <div className="mt-12 overflow-hidden rounded-2xl border bg-card shadow-soft">
+        <div className="flex items-center justify-between gap-2 border-b py-2 pl-6 pr-3 text-xs text-muted-foreground">
           <span className="flex items-center gap-2"><PencilLine size={13} /> Tankeskiss</span>
           <div className="flex items-center gap-2">{saved && <span role="status">Sparad i arkivet</span>}<Button variant="ghost" size="sm" disabled={!scratch.trim()} onClick={() => { onSave(); setSaved(true); }}><Save /> Spara</Button></div>
         </div>
-        <textarea aria-label="Tankeskiss" value={scratch} onChange={(e) => setScratch(e.target.value)} rows={6} placeholder="Fånga en tanke…" className="w-full resize-none bg-transparent px-5 py-4 text-sm leading-relaxed outline-none" />
+        <textarea aria-label="Tankeskiss" value={scratch} onChange={(e) => setScratch(e.target.value)} rows={6} placeholder="Fånga en tanke…" className="block w-full resize-none bg-transparent px-6 py-5 text-sm leading-relaxed outline-hidden" />
       </div>
       <div className="mt-10 flex flex-wrap justify-center gap-3">
-        <Button variant="outline" onClick={onBack}>Tillbaka</Button>
-        {left > 0 && <Button onClick={onComplete}><Check /> Slutför steget</Button>}
+        <Button variant="outline" size="lg" className="h-11 px-6 text-sm" onClick={onBack}>Tillbaka</Button>
+        {left > 0 && <Button size="lg" className="h-11 px-6 text-sm" onClick={onComplete}><Check /> Slutför steget</Button>}
       </div>
       {parking && <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/20 p-5 backdrop-blur-sm">
-        <div role="dialog" aria-modal="true" aria-labelledby="park-title" className="w-full max-w-md rounded-lg border bg-card p-6 shadow-soft">
-          <h2 id="park-title" className="text-xl">Var var du?</h2>
+        <div role="dialog" aria-modal="true" aria-labelledby="park-title" className="w-full max-w-md rounded-2xl border bg-card p-7 shadow-soft sm:p-8">
+          <h2 id="park-title" className="text-2xl">Var var du?</h2>
           <label htmlFor="park-note" className="mt-3 block text-sm text-muted-foreground">En snabb anteckning till nästa gång</label>
-          <textarea id="park-note" autoFocus value={note} onChange={(e) => setNote(e.target.value)} rows={3} className="mt-2 w-full rounded-lg border bg-background p-3 outline-none focus:ring-2 focus:ring-ring" />
-          <div className="mt-5 flex flex-wrap justify-end gap-3"><Button variant="ghost" onClick={() => setParking(false)}>Avbryt</Button><Button onClick={() => onPark(note)}>Spara som påbörjat</Button></div>
+          <textarea id="park-note" autoFocus value={note} onChange={(e) => setNote(e.target.value)} rows={3} className="mt-3 w-full rounded-xl border bg-background p-4 text-sm leading-relaxed outline-hidden focus:ring-2 focus:ring-ring" />
+          <div className="mt-6 flex flex-wrap justify-end gap-2"><Button variant="ghost" onClick={() => setParking(false)}>Avbryt</Button><Button onClick={() => onPark(note)}>Spara som påbörjat</Button></div>
         </div>
       </div>}
     </section>

@@ -58,7 +58,7 @@ export async function generatePlanWithOpenAI(userText: string): Promise<{ title?
   return parsePlanJson(await chat(SYSTEM_PROMPT, userText));
 }
 
-export const ROUTINE_PROMPT = `Du hjälper en person att dyka upp regelbundet utan att bli överväldigad. Användaren anger namnet på en återkommande rutin. Föreslå 3–4 realistiska mikrosteg med låg tröskel som tillsammans utgör rutinen. Varje steg tar högst 5 minuter, är en rak och konkret handling och skrivs på lugn, saklig svenska utan hejarop. Svara ENBART med giltig JSON i formatet {"steps": [{"title": string, "minutes": number}]}`;
+export const ROUTINE_PROMPT = `Du hjälper en person att dyka upp regelbundet utan att bli överväldigad. Användaren anger namnet på en återkommande rutin. Föreslå 3–4 realistiska steg som tillsammans utgör rutinen. Stegen får ta den tid de behöver; ange en rimlig uppskattning i minuter för varje steg. Varje steg är en rak och konkret handling och skrivs på lugn, saklig svenska utan hejarop. Svara ENBART med giltig JSON i formatet {"steps": [{"title": string, "minutes": number}]}`;
 
 /** Parses routine suggestions into at most 4 editable step titles. Throws PlanError on bad shape. */
 export function parseRoutineSteps(raw: string): string[] {
@@ -72,7 +72,7 @@ export function parseRoutineSteps(raw: string): string[] {
     .slice(0, 4)
     .map((s: any) => {
       const title = String(s.title).trim().replace(/^\d+[.)]\s*/, "");
-      const min = Math.min(5, Math.max(1, Math.round(Number(s.minutes) || 0)));
+      const min = Math.max(1, Math.round(Number(s.minutes) || 0));
       return /\(\s*\d+\s*min\s*\)\s*$/i.test(title) || !Number(s.minutes) ? title : `${title} (${min} min)`;
     });
   if (!out.length) throw new PlanError("bad_response", "Svaret saknade steg.");

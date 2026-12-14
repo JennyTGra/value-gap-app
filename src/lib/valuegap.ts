@@ -273,33 +273,33 @@ export function closeSession(d: AppData, s: Omit<SessionLog, "id">): AppData {
   return { ...d, historyLog, sessions: [{ ...s, id: uid() }, ...d.sessions].slice(0, 200) };
 }
 
-/** Local fallback when no AI key is saved: 3–4 tiny steps fitted to the routine name. */
+/** Local fallback when no AI key is saved: 3–4 steps fitted to the routine name, with no time limit. */
 export function suggestRoutineSteps(name: string): string[] {
   const n = name.toLowerCase();
   if (/social|linkedin|instagram|inlägg|tiktok|facebook|twitter|nyhetsbrev|dela|posta|publicer/.test(n)) return [
-    "Öppna anteckningar och välj en tanke från veckan (2 min)",
-    "Skriv 3 korta meningar utan att redigera (3 min)",
-    "Publicera eller lägg i kö och stäng fliken (1 min)",
+    "Öppna anteckningar och välj en tanke från veckan",
+    "Skriv ett utkast utan att redigera",
+    "Publicera eller lägg i kö och stäng fliken",
   ];
   if (/trän|rörelse|promenad|yoga|stretch|spring|gym/.test(n)) return [
-    "Ta på dig skorna eller rulla ut mattan (1 min)",
-    "Rör dig i lugn takt, utan krav på prestation (5 min)",
-    "Drick ett glas vatten och notera hur kroppen känns (1 min)",
+    "Ta på dig skorna eller rulla ut mattan",
+    "Rör dig i lugn takt, utan krav på prestation",
+    "Drick ett glas vatten och notera hur kroppen känns",
   ];
   if (/skriv|blogg|text|dagbok|journal/.test(n)) return [
-    "Öppna dokumentet och läs den sista meningen (1 min)",
-    "Skriv fem rader utan att stryka något (4 min)",
-    "Notera var du fortsätter nästa gång och stäng (1 min)",
+    "Öppna dokumentet och läs den sista meningen",
+    "Skriv vidare utan att stryka något",
+    "Notera var du fortsätter nästa gång och stäng",
   ];
   if (/läs|plugg|stud|lär/.test(n)) return [
-    "Lägg fram materialet och välj en enda sida (1 min)",
-    "Läs sidan i lugn takt (4 min)",
-    "Skriv en mening om det viktigaste du tog med dig (1 min)",
+    "Lägg fram materialet och välj ett avsnitt",
+    "Läs avsnittet i lugn takt",
+    "Skriv en mening om det viktigaste du tog med dig",
   ];
   const label = name.trim() || "rutinen";
   return [
-    `Öppna det du behöver för "${label}" (1 min)`,
-    "Gör den minsta möjliga versionen, utan att putsa (4 min)",
-    "Skriv en rad om hur det gick och stäng (1 min)",
+    `Öppna det du behöver för "${label}"`,
+    "Gör det i din egen takt, utan att putsa",
+    "Skriv en rad om hur det gick och stäng",
   ];
 }

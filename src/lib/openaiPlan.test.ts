@@ -19,11 +19,11 @@ describe("parsePlanJson", () => {
 });
 
 describe("parseRoutineSteps", () => {
-  it("keeps at most 4 suggestions, each at most 5 minutes", () => {
+  it("keeps at most 4 suggestions and does not cap a step at 5 minutes", () => {
     const steps = Array.from({ length: 6 }, (_, i) => ({ title: `${i + 1}. Steg ${i}`, minutes: 12 }));
     const r = parseRoutineSteps(JSON.stringify({ steps }));
     expect(r).toHaveLength(4);
-    expect(r[0]).toBe("Steg 0 (5 min)");
+    expect(r[0]).toBe("Steg 0 (12 min)");
   });
   it("rejects a reply without steps", () => {
     expect(() => parseRoutineSteps(JSON.stringify({ steps: [] }))).toThrow(PlanError);

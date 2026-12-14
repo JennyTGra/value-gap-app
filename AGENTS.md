@@ -13,3 +13,4 @@
 - Store task return notes and completion ownership in IndexedDB, using ambition IDs for notes/history with title fallback only for legacy rows; this preserves ownership through renames and reloads.
 - Keep the work-session timer and stages in WorkSession; it only reports check-offs and the final summary upward, so session state never leaks into navigation.
 - Put routine and session rules (due days, check-off, closing a session) in valuegap helpers and persist routines, sessions and today's routine check-offs as meta rows; this keeps them testable and avoids a schema migration.
+- Keep header and main in one shared `max-w-4xl` shell and use the shared pill `Button` sizes for actions; one width and one button shape keep every screen in proportion.

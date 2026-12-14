@@ -74,17 +74,17 @@ export default function WorkSession(props: {
   /* ---------- Step 1: choose project and length ---------- */
   if (stage === "setup") {
     return (
-      <section className="animate-fade-up mx-auto max-w-xl rounded-2xl border bg-card p-8 shadow-soft sm:p-10">
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">Arbetspass</p>
+      <section className="animate-fade-up mx-auto max-w-2xl rounded-2xl border bg-card p-6 shadow-soft sm:p-10">
+        <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">Arbetspass</p>
         {tracks.length > 1 && (
           <fieldset className="mt-6">
             <legend className="text-lg font-medium">Vilket projekt vill du fokusera på nu?</legend>
-            <div className="mt-4 grid gap-2" role="radiogroup">
+            <div className="mt-4 grid gap-2 sm:grid-cols-2" role="radiogroup">
               {tracks.map((t) => {
                 const on = trackId === t.id;
                 return (
                   <button key={t.id} role="radio" aria-checked={on} onClick={() => setTrackId(t.id)}
-                    className={`flex items-center gap-3 rounded-xl border px-4 py-3.5 text-left text-sm transition ${on ? "border-primary bg-accent" : "bg-background hover:bg-secondary"}`}>
+                    className={`flex items-center gap-3 rounded-xl border px-4 py-3.5 text-left text-sm font-medium transition ${on ? "border-sand-deep bg-champagne/60" : "bg-background hover:bg-secondary"}`}>
                     <span className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border ${on ? "border-primary bg-primary text-primary-foreground" : ""}`}>{on && <Check size={10} />}</span>
                     <span className="min-w-0">{t.title}</span>
                   </button>
@@ -93,7 +93,7 @@ export default function WorkSession(props: {
             </div>
           </fieldset>
         )}
-        {tracks.length === 1 && <h1 className="mt-4 text-2xl">{track?.title}</h1>}
+        {tracks.length === 1 && <h1 className="mt-4 text-2xl sm:text-3xl">{track?.title}</h1>}
         <fieldset className="mt-10">
           <legend className="text-lg font-medium">Hur länge vill du jobba innan vi stämmer av?</legend>
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -109,7 +109,7 @@ export default function WorkSession(props: {
         </fieldset>
         <div className="mt-12 flex items-center justify-between gap-4">
           <button className="text-sm text-muted-foreground hover:text-foreground" onClick={props.onCancel}>Avbryt</button>
-          <Button size="lg" className="rounded-full" disabled={!track || !valid} onClick={start}>Starta passet <ArrowRight /></Button>
+          <Button size="lg" disabled={!track || !valid} onClick={start}>Starta passet <ArrowRight /></Button>
         </div>
       </section>
     );
@@ -125,7 +125,7 @@ export default function WorkSession(props: {
     <div className="grid gap-6 text-left">
       {project && (
         <div>
-          <p className="px-3 text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">Dina mikrosteg</p>
+          <p className="px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">Dina mikrosteg</p>
           <ul className="mt-2 grid gap-0.5">
             {items.filter((i) => i.kind === "task").map((i) => (
               <li key={i.key}><button role="checkbox" aria-checked className={row} onClick={() => toggleTask(i.key, i.title)}><Box on /><span className="min-w-0 text-muted-foreground line-through">{i.title}</span></button></li>
@@ -139,7 +139,7 @@ export default function WorkSession(props: {
       )}
       {routines.map((r) => (
         <div key={r.id}>
-          <p className="px-3 text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">Rutin · {r.name}</p>
+          <p className="px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">Rutin · {r.name}</p>
           <ul className="mt-2 grid gap-0.5">
             {r.steps.map((s) => {
               const on = routineDone.includes(s.id);
@@ -168,13 +168,13 @@ export default function WorkSession(props: {
   /* ---------- Step 2: the quiet session ---------- */
   if (stage === "active") {
     return (
-      <section className="animate-fade-up mx-auto max-w-xl">
-        <p className="text-center text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">{track?.title}</p>
-        <p role="timer" aria-label="Återstående tid" className="mt-8 text-center text-6xl font-light tabular-nums tracking-tight">{flow ? "Flow" : fmt(left)}</p>
+      <section className="animate-fade-up mx-auto max-w-2xl">
+        <p className="text-center text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">{track?.title}</p>
+        <p role="timer" aria-label="Återstående tid" className="mt-6 text-center font-serif text-6xl font-light tabular-nums tracking-tight sm:text-7xl">{flow ? "Flow" : fmt(left)}</p>
         <p className="mt-3 text-center text-sm text-muted-foreground">{flow ? "Ingen timer – jobba så länge det känns bra." : "Vi stämmer av när tiden är ute."}</p>
-        <div className="mt-12 rounded-2xl border bg-card p-5 shadow-soft sm:p-6">{checklist}</div>
-        <div className="mt-10 text-center">
-          <Button variant="ghost" onClick={() => setStage("summary")}>Stäm av nu</Button>
+        <div className="mt-10 rounded-2xl border bg-card p-4 shadow-soft sm:p-7">{checklist}</div>
+        <div className="mt-8 text-center">
+          <Button variant="outline" size="lg" className="h-11 px-6 text-sm" onClick={() => setStage("summary")}>Stäm av nu</Button>
         </div>
       </section>
     );
@@ -183,7 +183,7 @@ export default function WorkSession(props: {
   /* ---------- Step 3: summary ---------- */
   const elapsed = Math.max(1, Math.round((Date.now() - startedAt.current) / 60000));
   return (
-    <section className="animate-fade-up mx-auto max-w-xl">
+    <section className="animate-fade-up mx-auto max-w-2xl">
       <div role="status" className="rounded-2xl border border-success/40 bg-success-soft p-8 shadow-soft sm:p-10">
         <div className="grid h-12 w-12 place-items-center rounded-full bg-success text-success-foreground animate-ring"><Check size={22} /></div>
         <h1 className="mt-6 text-2xl sm:text-3xl">Bra jobbat, du har åstadkommit det här:</h1>
@@ -197,7 +197,7 @@ export default function WorkSession(props: {
         <p className="mt-6 text-sm text-muted-foreground">{track?.title} · {elapsed} min</p>
       </div>
 
-      <details className="mt-4 rounded-2xl border bg-card p-5" open={!items.length}>
+      <details className="mt-4 rounded-2xl border bg-card p-5 sm:p-6" open={!items.length}>
         <summary className="cursor-pointer text-sm text-muted-foreground">Bocka av eller lägg till något du hann med</summary>
         <div className="mt-4">{checklist}</div>
       </details>
@@ -211,8 +211,8 @@ export default function WorkSession(props: {
         </div>
       ) : (
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Button variant="outline" size="lg" className="rounded-full" onClick={() => setExtending(true)}>Fortsätt jobba</Button>
-          <Button size="lg" className="rounded-full bg-success text-success-foreground hover:bg-success-deep"
+          <Button variant="outline" size="lg" onClick={() => setExtending(true)}>Fortsätt jobba</Button>
+          <Button size="lg" className="bg-success text-success-foreground hover:bg-success-deep"
             onClick={() => props.onFinish({ title: track?.title ?? "", minutes: elapsed, items: items.map((i) => i.title), ambitionId: ambitionId ?? undefined })}>
             Avsluta &amp; stäng passet
           </Button>
