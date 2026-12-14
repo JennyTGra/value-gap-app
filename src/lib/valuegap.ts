@@ -20,6 +20,10 @@ export type AppState = "INTAKE" | "GATEWAY" | "ACTIVE_FOCUS" | "COMPLETION_REST"
 export type LogStatus = "COMPLETED" | "OTHER_PRIORITIES" | "RECOVERY";
 export type LogEntry = { date: string; status: LogStatus; taskName?: string; ambitionId?: string | undefined };
 
+/** days: empty = every day, otherwise weekday indexes with 0 = Monday … 6 = Sunday. */
+export type Routine = { id: string; name: string; days: number[]; steps: { id: string; title: string }[]; createdAt: string };
+export type SessionLog = { id: string; date: string; title: string; minutes: number; items: string[]; ambitionId?: string | undefined };
+
 export type AppData = {
   projects: Project[];
   activeId: string | null;
@@ -32,6 +36,9 @@ export type AppData = {
   lastOpenDate: string | null;
   focusTaskId: string | null;
   completionProjectId: string | null;
+  routines: Routine[];
+  sessions: SessionLog[];
+  routineDone: { date: string; ids: string[] };
 };
 
 export const STORAGE_KEY = "valuegap.v2";
@@ -48,6 +55,9 @@ export const emptyData: AppData = {
   lastOpenDate: null,
   focusTaskId: null,
   completionProjectId: null,
+  routines: [],
+  sessions: [],
+  routineDone: { date: "", ids: [] },
 };
 
 export const QUESTIONS = {
@@ -177,4 +187,119 @@ export function closeDays(log: LogEntry[], lastOpen: string | null, today: strin
     if (!out.some((e) => e.date === d)) out.push({ date: d, status: "OTHER_PRIORITIES" });
   }
   return out;
+}
+
+/* ---------------- Work sessions & routines ---------------- */
+export const WEEKDAYS = ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"];
+export const SESSION_LENGTHS = [15, 25, 45];
+export const ROUTINE_TRACK = "__routines";
+export const ROUTINE_TRACK_TITLE = "Dagliga rutiner / Närvaro";
+
+export function weekdayIndex(key: string) {
+  return (new Date(key + "T12:00:00Z").getUTCDay() + 6) % 7;
+}
+
+export function routineDueOn(r: Routine, key: string) {
+  return r.days.length === 0 || r.days.includes(weekdayIndex(key));
+}
+
+export function routinesDue(routines: Routine[], key: string) {
+  return routines.filter((r) => r.steps.length > 0 && routineDueOn(r, key));
+}
+
+export function doneRoutineIds(d: AppData, today: string) {
+  return d.routineDone.date === today ? d.routineDone.ids : [];
+}
+
+/** What a work session can be about: every active project, plus today's routines when there are any. */
+export function sessionTracks(projects: Project[], routines: Routine[], today: string) {
+  const tracks = projects.filter((p) => !p.paused && currentPhaseIndex(p) < p.phases.length).map((p) => ({ id: p.id, title: p.title }));
+  if (routinesDue(routines, today).length) tracks.push({ id: ROUTINE_TRACK, title: ROUTINE_TRACK_TITLE });
+  return tracks;
+}
+
+function dropLastLog(log: LogEntry[], match: (e: LogEntry) => boolean) {
+  for (let i = log.length - 1; i >= 0; i--) {
+    const e = log[i];
+    if (e && match(e)) return [...log.slice(0, i), ...log.slice(i + 1)];
+  }
+  return log;
+}
+
+/** Finish a micro-step, log it, and wake the first resting project when its ambition is done. */
+export function completeTask(d: AppData, taskId: string, today: string, doneAt: string): AppData {
+  const owner = d.projects.find((p) => p.phases.some((ph) => ph.tasks.some((t) => t.id === taskId && !t.done)));
+  if (!owner) return d;
+  const title = owner.phases.flatMap((ph) => ph.tasks).find((t) => t.id === taskId)?.title ?? "";
+  let projects = d.projects.map((p) => p.id !== owner.id ? p : { ...p, phases: p.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => (t.id === taskId ? finishTask(t, doneAt) : t)) })) });
+  const after = projects.find((p) => p.id === owner.id);
+  if (!owner.paused && after && currentPhaseIndex(after) >= after.phases.length) {
+    const rest = projects.find((p) => p.paused);
+    if (rest) projects = projects.map((p) => (p.id === rest.id ? { ...p, paused: false } : p));
+  }
+  return { ...d, projects, historyLog: [...d.historyLog, { date: today, status: "COMPLETED", taskName: title, ambitionId: owner.id }] };
+}
+
+/** Undo a check-off made by mistake: the step is open again and today's log line is removed. */
+export function reopenTask(d: AppData, taskId: string, today: string): AppData {
+  const owner = d.projects.find((p) => p.phases.some((ph) => ph.tasks.some((t) => t.id === taskId && t.done)));
+  if (!owner) return d;
+  let title = "";
+  const projects = d.projects.map((p) => p.id !== owner.id ? p : { ...p, phases: p.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => {
+    if (t.id !== taskId) return t;
+    title = t.title;
+    const { doneAt: _doneAt, ...open } = t;
+    return { ...open, done: false };
+  }) })) });
+  return { ...d, projects, historyLog: dropLastLog(d.historyLog, (e) => e.date === today && e.status === "COMPLETED" && e.taskName === title && e.ambitionId === owner.id) };
+}
+
+/** Check or uncheck one routine step for today. Other days are never touched. */
+export function toggleRoutineStep(d: AppData, stepId: string, title: string, today: string): AppData {
+  const ids = doneRoutineIds(d, today);
+  if (ids.includes(stepId)) {
+    return { ...d, routineDone: { date: today, ids: ids.filter((i) => i !== stepId) }, historyLog: dropLastLog(d.historyLog, (e) => e.date === today && e.status === "COMPLETED" && e.taskName === title && !e.ambitionId) };
+  }
+  return { ...d, routineDone: { date: today, ids: [...ids, stepId] }, historyLog: [...d.historyLog, { date: today, status: "COMPLETED", taskName: title }] };
+}
+
+export function showedUpLine(title: string) {
+  return `Du dök upp och gav tid till ${title}`;
+}
+
+/** Save a finished work session. A session without checked steps still counts as showing up. */
+export function closeSession(d: AppData, s: Omit<SessionLog, "id">): AppData {
+  const historyLog: LogEntry[] = s.items.length ? d.historyLog : [...d.historyLog, { date: s.date, status: "COMPLETED", taskName: showedUpLine(s.title), ambitionId: s.ambitionId }];
+  return { ...d, historyLog, sessions: [{ ...s, id: uid() }, ...d.sessions].slice(0, 200) };
+}
+
+/** Local fallback when no AI key is saved: 3–4 tiny steps fitted to the routine name. */
+export function suggestRoutineSteps(name: string): string[] {
+  const n = name.toLowerCase();
+  if (/social|linkedin|instagram|inlägg|tiktok|facebook|twitter|nyhetsbrev|dela|posta|publicer/.test(n)) return [
+    "Öppna anteckningar och välj en tanke från veckan (2 min)",
+    "Skriv 3 korta meningar utan att redigera (3 min)",
+    "Publicera eller lägg i kö och stäng fliken (1 min)",
+  ];
+  if (/trän|rörelse|promenad|yoga|stretch|spring|gym/.test(n)) return [
+    "Ta på dig skorna eller rulla ut mattan (1 min)",
+    "Rör dig i lugn takt, utan krav på prestation (5 min)",
+    "Drick ett glas vatten och notera hur kroppen känns (1 min)",
+  ];
+  if (/skriv|blogg|text|dagbok|journal/.test(n)) return [
+    "Öppna dokumentet och läs den sista meningen (1 min)",
+    "Skriv fem rader utan att stryka något (4 min)",
+    "Notera var du fortsätter nästa gång och stäng (1 min)",
+  ];
+  if (/läs|plugg|stud|lär/.test(n)) return [
+    "Lägg fram materialet och välj en enda sida (1 min)",
+    "Läs sidan i lugn takt (4 min)",
+    "Skriv en mening om det viktigaste du tog med dig (1 min)",
+  ];
+  const label = name.trim() || "rutinen";
+  return [
+    `Öppna det du behöver för "${label}" (1 min)`,
+    "Gör den minsta möjliga versionen, utan att putsa (4 min)",
+    "Skriv en rad om hur det gick och stäng (1 min)",
+  ];
 }

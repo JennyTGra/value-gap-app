@@ -1,5 +1,6 @@
-- [x] Tydliga val efter planskapande och kompakt morgonvy.
-- [x] Parkera, återuppta och fortsätta fokuspass efter fem minuter.
-- [x] Projektspecifik reflektion och avslut av loopen.
-- [x] Kompakt ambitionsöversikt och genvägar i toppmenyn.
-- [x] Kontrollera lagring, tester och hela användarflödet.
+- [x] Ypper-design: Inter, nya färger, namnbyte.
+- [x] Starta arbetspass: projektval och passlängd.
+- [x] Aktivt pass med avbockning och sammanfattning (Fortsätt jobba / Avsluta & stäng passet).
+- [x] Rutiner & Närvaro: skapa rutiner, frekvens, egna steg och AI-förslag.
+- [x] Dagens rutiner i dagens vy och i arbetspasset.
+- [x] Tester och genomklickning.

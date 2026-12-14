@@ -34,7 +34,7 @@ export function parsePlanJson(raw: string): { title?: string | undefined; phases
   return { title: typeof o.title === "string" ? o.title : undefined, phases };
 }
 
-export async function generatePlanWithOpenAI(userText: string): Promise<{ title?: string | undefined; phases: Phase[] }> {
+async function chat(system: string, userText: string): Promise<string> {
   const key = getOpenAIKey();
   if (!key) throw new PlanError("missing_key", "Ingen API-nyckel är sparad.");
   let res: Response;
@@ -44,12 +44,41 @@ export async function generatePlanWithOpenAI(userText: string): Promise<{ title?
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
       body: JSON.stringify({
         model: "gpt-4o-mini", temperature: 0.4, response_format: { type: "json_object" },
-        messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: userText }],
+        messages: [{ role: "system", content: system }, { role: "user", content: userText }],
       }),
     });
   } catch { throw new PlanError("network", "Kunde inte nå OpenAI. Kontrollera internetanslutningen."); }
   if (res.status === 401) throw new PlanError("invalid_key", "API-nyckeln är ogiltig.");
   if (!res.ok) throw new PlanError("network", `OpenAI svarade med fel (${res.status}).`);
   const body = await res.json();
-  return parsePlanJson(body?.choices?.[0]?.message?.content ?? "");
+  return body?.choices?.[0]?.message?.content ?? "";
+}
+
+export async function generatePlanWithOpenAI(userText: string): Promise<{ title?: string | undefined; phases: Phase[] }> {
+  return parsePlanJson(await chat(SYSTEM_PROMPT, userText));
+}
+
+export const ROUTINE_PROMPT = `Du hjälper en person att dyka upp regelbundet utan att bli överväldigad. Användaren anger namnet på en återkommande rutin. Föreslå 3–4 realistiska mikrosteg med låg tröskel som tillsammans utgör rutinen. Varje steg tar högst 5 minuter, är en rak och konkret handling och skrivs på lugn, saklig svenska utan hejarop. Svara ENBART med giltig JSON i formatet {"steps": [{"title": string, "minutes": number}]}`;
+
+/** Parses routine suggestions into at most 4 editable step titles. Throws PlanError on bad shape. */
+export function parseRoutineSteps(raw: string): string[] {
+  let j: unknown;
+  try { j = JSON.parse(raw); } catch { throw new PlanError("bad_response", "Svaret var inte giltig JSON."); }
+  const steps = (j as { steps?: unknown }).steps;
+  if (!Array.isArray(steps)) throw new PlanError("bad_response", "Svaret saknade steg.");
+  const out = steps
+    .map((s: any) => (typeof s === "string" ? { title: s } : s))
+    .filter((s: any) => s && typeof s.title === "string" && s.title.trim())
+    .slice(0, 4)
+    .map((s: any) => {
+      const title = String(s.title).trim().replace(/^\d+[.)]\s*/, "");
+      const min = Math.min(5, Math.max(1, Math.round(Number(s.minutes) || 0)));
+      return /\(\s*\d+\s*min\s*\)\s*$/i.test(title) || !Number(s.minutes) ? title : `${title} (${min} min)`;
+    });
+  if (!out.length) throw new PlanError("bad_response", "Svaret saknade steg.");
+  return out;
+}
+
+export async function suggestRoutineStepsWithAI(name: string): Promise<string[]> {
+  return parseRoutineSteps(await chat(ROUTINE_PROMPT, `Rutin: ${name}`));
 }

@@ -4,22 +4,25 @@ import AmbitionOverview from "@/components/AmbitionOverview";
 import FocusSession from "@/components/FocusSession";
 import { Button } from "@/components/ui/button";
 import AiKeySettings from "@/components/AiKeySettings";
+import WorkSession from "@/components/WorkSession";
+import RoutinesPanel, { TodayRoutines } from "@/components/RoutinesPanel";
 import { generatePlanWithOpenAI, PlanError } from "@/lib/openaiPlan";
 import { Loader2 } from "lucide-react";
 import {
   ArrowRight, Check, Clock, Feather, Lock, Sun, Moon, Pause, CalendarArrowUp, Leaf,
   Plus, PencilLine, Pencil, RotateCcw, ShieldCheck, X, Play, Coffee, Menu, ArrowUpDown,
-  Lightbulb, FolderOpen, History, Settings2, Shuffle, Save, Target,
+  Lightbulb, FolderOpen, History, Settings2, Shuffle, Save, Target, Repeat, Timer,
 } from "lucide-react";
 import {
   type AppData, type AppState, type Project, type Task, type LogEntry,
   emptyData, generatePlan, todaysChoices, shouldTriggerPanic,
-  todayKey, addDays, closeDays, currentPhaseIndex, uid, parkTask, finishTask, addReflection,
+  todayKey, addDays, closeDays, currentPhaseIndex, uid, parkTask, addReflection,
+  type Routine, completeTask, reopenTask, toggleRoutineStep, closeSession, routinesDue, doneRoutineIds, sessionTracks, ROUTINE_TRACK,
 } from "@/lib/valuegap";
 
 const card = "rounded-2xl border bg-card shadow-soft";
 const btnPrimary =
-  "inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-40";
+  "inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition hover:bg-primary-hover disabled:opacity-40";
 const btnGhost =
   "inline-flex items-center justify-center gap-2 rounded-full border bg-card px-6 py-3 text-sm font-medium text-foreground transition hover:bg-secondary disabled:opacity-40";
 const eyebrow = "text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground";
@@ -37,6 +40,7 @@ export default function ValueGapApp() {
   const [closed, setClosed] = useState(false);
   const [loopClosed, setLoopClosed] = useState(false);
   const [overviewId, setOverviewId] = useState<string | null>(null);
+  const [session, setSession] = useState<{ track: string | null } | null>(null);
   const today = todayKey(new Date(now));
 
   useEffect(() => {
@@ -45,7 +49,7 @@ export default function ValueGapApp() {
       if (!alive) return;
       const t = todayKey();
       const d = { ...loadedData, historyLog: closeDays(loadedData.historyLog, loadedData.lastOpenDate, t), lastOpenDate: t };
-      if (!d.projects.length) d.appState = "INTAKE";
+      if (!d.projects.length && !d.routines.length) d.appState = "INTAKE";
       if (d.appState === "ACTIVE_FOCUS") d.appState = "GATEWAY";
       setData(d);
       setLoaded(true);
@@ -67,6 +71,11 @@ export default function ValueGapApp() {
   const current = allTasks.find((t) => t.id === (selected ?? data.focusTaskId) && !t.done) ?? choices[0] ?? null;
   const currentProject = data.projects.find((p) => p.phases.some((ph) => ph.tasks.some((t) => t.id === current?.id)));
   const overviewProject = data.projects.find((p) => p.id === overviewId);
+  const dueRoutines = routinesDue(data.routines, today);
+  const routineDone = doneRoutineIds(data, today);
+  const tracks = sessionTracks(data.projects, data.routines, today);
+  const toggleRoutine = (stepId: string, title: string) => setData((d) => toggleRoutineStep(d, stepId, title, today));
+  const openSession = () => { setOverviewId(null); setMenuOpen(false); setSession({ track: project?.id ?? null }); window.scrollTo(0, 0); };
   const go = (appState: AppState) => setData((d) => ({ ...d, appState }));
   const nudge = data.snoozeUntil !== null && now >= data.snoozeUntil && data.appState === "GATEWAY";
 
@@ -84,16 +93,7 @@ export default function ValueGapApp() {
   const completionProject = data.projects.find((p) => p.id === data.completionProjectId);
   const complete = () => {
     if (!current) return;
-    setData((d) => {
-      let projects = d.projects.map((p) => ({ ...p, phases: p.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => (t.id === current.id ? finishTask(t, new Date().toISOString()) : t)) })) }));
-      // When an active project finishes, gently surface the first resting one.
-      const justFinished = projects.some((p) => !p.paused && isFinished(p) && d.projects.find((o) => o.id === p.id && !isFinished(o)));
-      if (justFinished) {
-        const rest = projects.find((p) => p.paused);
-        if (rest) projects = projects.map((p) => (p.id === rest.id ? { ...p, paused: false } : p));
-      }
-      return { ...d, projects, historyLog: [...d.historyLog, { date: today, status: "COMPLETED", taskName: current.title, ambitionId: currentProject?.id }], completionProjectId: currentProject?.id ?? null, focusTaskId: null, appState: "COMPLETION_REST" };
-    });
+    setData((d) => ({ ...completeTask(d, current.id, today, new Date().toISOString()), completionProjectId: currentProject?.id ?? null, focusTaskId: null, appState: "COMPLETION_REST" }));
     setSelected(null); setLoopClosed(false);
   };
 
@@ -102,7 +102,7 @@ export default function ValueGapApp() {
 
   const reset = () => {
     setData({ ...emptyData, lastOpenDate: todayKey() });
-    setSelected(null); setPanic(false); setClosed(false); setMenuOpen(false);
+    setSelected(null); setPanic(false); setClosed(false); setMenuOpen(false); setSession(null); setOverviewId(null);
   };
 
   if (!loaded) return <div className="min-h-screen" />;
@@ -125,10 +125,10 @@ export default function ValueGapApp() {
       <header className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 pt-6">
         <div className="flex min-w-0 items-center gap-2">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-champagne text-accent-foreground"><Feather size={15} /></span>
-          <span className="truncate text-xl font-medium">ValueGap</span>
+          <span className="truncate text-xl font-medium tracking-tight">Ypper</span>
         </div>
         <nav aria-label="Snabbåtkomst" className="order-3 flex w-full flex-wrap gap-2 sm:order-none sm:w-auto">
-          <Button variant="ghost" size="sm" disabled={!resume && !choices[0]} onClick={() => { const task = resume ?? choices[0]; if (task && project) startTask(task.id, project.id); }}><Play /> Mitt nästa steg</Button>
+          <Button variant="ghost" size="sm" disabled={!resume && !choices[0]} onClick={() => { const task = resume ?? choices[0]; if (task && project) { setSession(null); startTask(task.id, project.id); } }}><Play /> Mitt nästa steg</Button>
           <Button variant="ghost" size="sm" onClick={() => { setMenuTab("archive"); setMenuOpen(true); }}><Lightbulb /> Idé- &amp; Tankearkiv</Button>
         </nav>
         <div className="flex shrink-0 items-center gap-3">
@@ -153,7 +153,22 @@ export default function ValueGapApp() {
       )}
 
       <main className={`mx-auto px-6 ${overviewProject ? "max-w-5xl pt-6" : "max-w-3xl pt-8"}`}>
-        {overviewProject && (
+        {session && (
+          <WorkSession
+            tracks={tracks} initialTrack={session.track} projects={live} routines={dueRoutines} routineDone={routineDone} today={today}
+            onToggleTask={(id, done) => setData((d) => (done ? completeTask(d, id, today, new Date().toISOString()) : reopenTask(d, id, today)))}
+            onToggleRoutine={toggleRoutine}
+            onExtra={(title, ambitionId) => setData((d) => ({ ...d, historyLog: [...d.historyLog, { date: today, status: "COMPLETED", taskName: title, ambitionId: ambitionId ?? undefined }] }))}
+            onCancel={() => setSession(null)}
+            onFinish={(r) => {
+              setData((d) => ({ ...closeSession(d, { ...r, date: today }), appState: "GATEWAY", focusTaskId: null }));
+              setSession(null); setSelected(null);
+              setOverviewId(r.ambitionId && r.ambitionId !== ROUTINE_TRACK ? r.ambitionId : null);
+              window.scrollTo(0, 0);
+            }}
+          />
+        )}
+        {!session && overviewProject && (
           <AmbitionOverview
             data={data} project={overviewProject} today={today}
             onBack={() => setOverviewId(null)}
@@ -164,15 +179,15 @@ export default function ValueGapApp() {
             onRemoveNote={(id) => setData((d) => ({ ...d, scratchpadBank: d.scratchpadBank.filter((i) => i.id !== id) }))}
           />
         )}
-        {!overviewProject && data.appState === "INTAKE" && (
+        {!session && !overviewProject && data.appState === "INTAKE" && (
           <Intake
-            canCancel={data.projects.length > 0}
+            canCancel={data.projects.length > 0 || data.routines.length > 0}
             onCancel={() => go("GATEWAY")}
             onIdea={addIdea}
             onApprove={(p, focus) => { const first = p.phases[0]?.tasks[0]; setSelected(focus ? first?.id ?? null : null); setData((d) => ({ ...d, projects: [...d.projects, p], activeId: p.id, focusTaskId: focus ? first?.id ?? null : null, appState: focus ? "ACTIVE_FOCUS" : "GATEWAY" })); }}
           />
         )}
-        {!overviewProject && data.appState === "GATEWAY" && (
+        {!session && !overviewProject && data.appState === "GATEWAY" && (
           <Gateway
             data={data} project={project} live={live} choices={choices} selected={current?.id ?? null} setSelected={setSelected}
             today={today} now={now}
@@ -190,9 +205,12 @@ export default function ValueGapApp() {
             onNew={newAmbition}
             onRename={(id, title) => updateTasks((t) => (t.id === id ? { ...t, title } : t))}
             onOverview={() => { setMenuTab("ambitions"); setMenuOpen(true); }}
+            routines={dueRoutines} routineDone={routineDone} onToggleRoutine={toggleRoutine}
+            onSession={tracks.length ? openSession : undefined}
+            onRoutines={() => { setMenuTab("routines"); setMenuOpen(true); }}
           />
         )}
-        {!overviewProject && data.appState === "ACTIVE_FOCUS" && current && (
+        {!session && !overviewProject && data.appState === "ACTIVE_FOCUS" && current && (
           <FocusSession key={current.id}
             task={current} projectTitle={currentProject?.title ?? ""} scratch={data.scratchpad}
             setScratch={(s) => setData((d) => ({ ...d, scratchpad: s }))}
@@ -204,10 +222,10 @@ export default function ValueGapApp() {
             onPark={(note) => { updateTasks((t) => t.id === current.id ? parkTask(t, note) : t); setSelected(null); setData((d) => ({ ...d, focusTaskId: null, appState: "GATEWAY" })); }}
           />
         )}
-        {!overviewProject && data.appState === "ACTIVE_FOCUS" && !current && (
+        {!session && !overviewProject && data.appState === "ACTIVE_FOCUS" && !current && (
           <p className="text-center text-muted-foreground">Inget steg är valt just nu.</p>
         )}
-        {!overviewProject && data.appState === "COMPLETION_REST" && (
+        {!session && !overviewProject && data.appState === "COMPLETION_REST" && (
           <Completion data={data} today={today} project={completionProject} onReflect={(text) => setData((d) => addReflection(d, d.completionProjectId, text, today))} onClose={() => setLoopClosed(true)} onNext={() => { const task = todaysChoices(completionProject, today)[0]; if (task && completionProject) startTask(task.id, completionProject.id); }} />
         )}
       </main>
@@ -218,15 +236,17 @@ export default function ValueGapApp() {
         <SideMenu
           data={data} today={today} initialTab={menuTab}
           onClose={() => { setMenuOpen(false); setMenuTab(null); }}
-          onNew={() => { setOverviewId(null); newAmbition(); }}
-          onOpen={(id) => { setOverviewId(id); setMenuOpen(false); setMenuTab(null); window.scrollTo(0, 0); }}
+          onNew={() => { setOverviewId(null); setSession(null); newAmbition(); }}
+          onSaveRoutine={(r) => setData((d) => ({ ...d, routines: d.routines.some((x) => x.id === r.id) ? d.routines.map((x) => (x.id === r.id ? r : x)) : [...d.routines, r] }))}
+          onRemoveRoutine={(id) => setData((d) => ({ ...d, routines: d.routines.filter((x) => x.id !== id) }))}
+          onOpen={(id) => { setSession(null); setOverviewId(id); setMenuOpen(false); setMenuTab(null); window.scrollTo(0, 0); }}
           onPause={(id) => setPaused(id, true)}
           onResume={(id) => { setPaused(id, false); setSelected(null); }}
           onEdit={(id, patch) => setData((d) => ({ ...d, projects: d.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)) }))}
           onIdea={addIdea}
           onRemoveIdea={(id) => setData((d) => ({ ...d, ideas: d.ideas.filter((i) => i.id !== id) }))}
           onRemoveNote={(id) => setData((d) => ({ ...d, scratchpadBank: d.scratchpadBank.filter((i) => i.id !== id) }))}
-          onState={(s) => { if (s !== "INTAKE" && !data.projects.length) return; go(s); setMenuOpen(false); }}
+          onState={(s) => { if (s !== "INTAKE" && !data.projects.length && !(s === "GATEWAY" && data.routines.length)) return; setSession(null); setOverviewId(null); go(s); setMenuOpen(false); }}
           onPanic={() => { setMenuOpen(false); setPanic(true); }}
           onNudge={() => { setMenuOpen(false); setData((d) => ({ ...d, snoozeUntil: Date.now() - 1, appState: d.projects.length ? "GATEWAY" : d.appState })); }}
           onReset={reset}
@@ -517,6 +537,8 @@ function Gateway(props: {
   today: string; now: number; onStart: (id: string) => void; resume?: Task | undefined; onSnooze: () => void; onWake: () => void; onDefer: (days: number) => void;
   onRecovery: () => void; onSwitch: (id: string) => void; onNew: () => void;
   onRename: (id: string, title: string) => void; onOverview: () => void;
+  routines: Routine[]; routineDone: string[]; onToggleRoutine: (stepId: string, title: string) => void;
+  onSession: (() => void) | undefined; onRoutines: () => void;
 }) {
   const { data, project, live, choices, selected, setSelected, today, now } = props;
   const [menu, setMenu] = useState(false);
@@ -532,15 +554,24 @@ function Gateway(props: {
       <section className="animate-fade-up text-center">
         <h1 className="text-3xl">Alla projekt vilar just nu.</h1>
         <p className="mt-3 text-muted-foreground">Det är helt i sin ordning. Du hittar dem i menyn när du vill.</p>
-        <button className={btnGhost + " mt-8"} onClick={props.onNew}><Plus size={15} /> Ny ambition</button>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          {props.onSession && <button className={btnPrimary} onClick={props.onSession}><Timer size={15} /> Starta arbetspass</button>}
+          <button className={btnGhost} onClick={props.onNew}><Plus size={15} /> Ny ambition</button>
+        </div>
+        <div className="text-left"><TodayRoutines routines={props.routines} done={props.routineDone} onToggle={props.onToggleRoutine} /></div>
       </section>
     );
   }
 
   return (
     <section className="animate-fade-up">
-      <Sun size={20} className="text-sand-deep" />
-      <h1 className="mt-4 max-w-2xl text-2xl leading-snug sm:text-3xl">Dina nästa steg</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Sun size={20} className="text-sand-deep" />
+          <h1 className="mt-4 max-w-2xl text-2xl leading-snug sm:text-3xl">Dina nästa steg</h1>
+        </div>
+        {props.onSession && <button className={btnPrimary} onClick={props.onSession}><Timer size={15} /> Starta arbetspass</button>}
+      </div>
       <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
         <span>{project.title} · Fas {Math.min(currentPhaseIndex(project) + 1, 4)} av 4</span>
         <button className="inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground" onClick={props.onOverview}><Target size={12} /> Ambitionsöversikt</button>
@@ -618,6 +649,8 @@ function Gateway(props: {
           )}
         </>
       )}
+      <TodayRoutines routines={props.routines} done={props.routineDone} onToggle={props.onToggleRoutine} />
+      <button className="mt-8 inline-flex items-center gap-1.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={props.onRoutines}><Repeat size={12} /> Rutiner &amp; Närvaro</button>
     </section>
   );
 }
@@ -695,7 +728,7 @@ function Completion({ data, today, project, onNext, onReflect, onClose }: { data
   return (
     <section className="animate-fade-up">
       <div className="text-center">
-        <div className="mx-auto h-20 w-20 rounded-full bg-champagne animate-ring" />
+        <div className="mx-auto h-20 w-20 rounded-full bg-success-soft animate-ring" />
         <h1 className="mx-auto mt-10 max-w-lg text-3xl leading-snug sm:text-4xl">Bra gjort! Ett första steg framåt</h1>
         <div className="mx-auto mt-8 max-w-lg text-left">
           <label htmlFor="reflection" className="text-sm font-medium">Lärde du dig något eller fick du ny inspiration?</label>
@@ -779,12 +812,13 @@ function AmbitionCard({ p, onEdit, onPause, onResume }: {
 }
 
 /* ---------------- Hamburgermeny ---------------- */
-export type Tab = "ambitions" | "archive" | "history" | "projects" | "settings";
+export type Tab = "ambitions" | "routines" | "archive" | "history" | "projects" | "settings";
 function SideMenu(props: {
   data: AppData; today: string; initialTab: Tab | null; onClose: () => void; onNew: () => void; onOpen: (id: string) => void;
   onPause: (id: string) => void; onResume: (id: string) => void; onEdit: (id: string, patch: Partial<Project>) => void;
   onIdea: (t: string) => void; onRemoveIdea: (id: string) => void; onRemoveNote: (id: string) => void;
   onState: (s: AppState) => void; onPanic: () => void; onNudge: () => void; onReset: () => void;
+  onSaveRoutine: (r: Routine) => void; onRemoveRoutine: (id: string) => void;
 }) {
   const { data, today } = props;
   const [tab, setTab] = useState<Tab | null>(props.initialTab);
@@ -798,6 +832,7 @@ function SideMenu(props: {
   ].sort((a, b) => (a.date < b.date ? 1 : -1));
   const tabs: [Tab, string, React.ReactNode, number?][] = [
     ["ambitions", "Ambitionsöversikt", <Target size={16} />, data.projects.length],
+    ["routines", "Rutiner & Närvaro", <Repeat size={16} />, data.routines.length],
     ["archive", "Idé- & Tankearkiv", <Lightbulb size={16} />, archive.length],
     ["history", "Senast gjort", <History size={16} />],
     ["projects", "Aktiva & vilande projekt", <FolderOpen size={16} />],
@@ -845,6 +880,8 @@ function SideMenu(props: {
             </div>
           )}
 
+          {tab === "routines" && <RoutinesPanel routines={data.routines} onSave={props.onSaveRoutine} onRemove={props.onRemoveRoutine} />}
+
           {tab === "projects" && (
             <div className="grid gap-6">
               <Group title="Aktiva">
@@ -889,6 +926,19 @@ function SideMenu(props: {
             <>
               <div className="mb-3 flex justify-end"><RangeToggle range={range} setRange={setRange} /></div>
               <HistoryList log={data.historyLog} today={today} range={range} />
+              {data.sessions.length > 0 && (
+                <div className="mt-8">
+                  <p className={eyebrow}>Arbetspass</p>
+                  <ul className="mt-2 divide-y text-sm">
+                    {data.sessions.slice(0, 10).map((s) => (
+                      <li key={s.id} className="flex items-start gap-3 py-3">
+                        <span className="w-14 shrink-0 text-xs text-muted-foreground">{s.date === today ? "Idag" : fmtDate(s.date)}</span>
+                        <span className="min-w-0 flex-1">{s.title}<span className="block text-xs text-muted-foreground">{s.minutes} min · {s.items.length ? `${s.items.length} steg` : "du dök upp"}</span></span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </>
           )}
 

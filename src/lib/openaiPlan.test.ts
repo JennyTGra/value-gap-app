@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePlanJson, PlanError } from "./openaiPlan";
+import { parsePlanJson, parseRoutineSteps, PlanError } from "./openaiPlan";
 
 const phase = (n: number) => ({ title: `P${n}`, steps: Array.from({ length: 9 }, (_, i) => ({ title: `s${i}`, minutes: 20 })) });
 
@@ -15,5 +15,17 @@ describe("parsePlanJson", () => {
   });
   it("rejects invalid JSON", () => {
     expect(() => parsePlanJson("hej")).toThrow(PlanError);
+  });
+});
+
+describe("parseRoutineSteps", () => {
+  it("keeps at most 4 suggestions, each at most 5 minutes", () => {
+    const steps = Array.from({ length: 6 }, (_, i) => ({ title: `${i + 1}. Steg ${i}`, minutes: 12 }));
+    const r = parseRoutineSteps(JSON.stringify({ steps }));
+    expect(r).toHaveLength(4);
+    expect(r[0]).toBe("Steg 0 (5 min)");
+  });
+  it("rejects a reply without steps", () => {
+    expect(() => parseRoutineSteps(JSON.stringify({ steps: [] }))).toThrow(PlanError);
   });
 });

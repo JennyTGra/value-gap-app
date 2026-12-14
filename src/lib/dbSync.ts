@@ -1,7 +1,7 @@
 import { db, type Ambition, type DbPhase, type MicroStep, type Note, type HistoryEntry } from "./db";
 import { emptyData, STORAGE_KEY, type AppData, type Project } from "./valuegap";
 
-const META_KEYS = ["activeId", "appState", "scratchpad", "snoozeUntil", "lastOpenDate", "focusTaskId", "completionProjectId"] as const;
+const META_KEYS = ["activeId", "appState", "scratchpad", "snoozeUntil", "lastOpenDate", "focusTaskId", "completionProjectId", "routines", "sessions", "routineDone"] as const;
 
 /** Load app data from IndexedDB; on first run, migrate from the old localStorage blob. */
 export async function loadAppData(): Promise<AppData> {
@@ -48,6 +48,9 @@ export async function loadAppData(): Promise<AppData> {
     lastOpenDate: (m["lastOpenDate"] as string | null) ?? null,
     focusTaskId: (m["focusTaskId"] as string | null) ?? null,
     completionProjectId: (m["completionProjectId"] as string | null) ?? null,
+    routines: (m["routines"] as AppData["routines"]) ?? [],
+    sessions: (m["sessions"] as AppData["sessions"]) ?? [],
+    routineDone: (m["routineDone"] as AppData["routineDone"]) ?? emptyData.routineDone,
     historyLog: history.map((h) => ({ date: h.date, status: h.status, taskName: h.taskName, ambitionId: h.ambitionId })),
     ideas: notes.filter((n) => n.kind === "idea").sort(byOrder).map((n) => ({ id: n.id, text: n.text, date: n.date })),
     scratchpadBank: notes.filter((n) => n.kind === "note").sort(byOrder).map((n) => ({ id: n.id, text: n.text, date: n.date, project: n.project, ambitionId: n.ambitionId })),
@@ -87,7 +90,7 @@ export async function saveAppData(d: AppData): Promise<void> {
     await Promise.all([
       db.ambitions.bulkPut(A), db.phases.bulkPut(P), db.micro_steps.bulkPut(S),
       db.notes.bulkPut(N), db.history.bulkAdd(H),
-      db.meta.bulkPut(META_KEYS.map((k) => ({ key: k, value: d[k] }))),
+      db.meta.bulkPut(META_KEYS.map((k) => ({ key: k, value: clean(d[k] ?? null) }))),
     ]);
   });
 }

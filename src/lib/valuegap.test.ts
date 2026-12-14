@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { generatePlan, todaysChoices, shouldTriggerPanic, closeDays, parkTask, finishTask, addReflection, emptyData } from "./valuegap";
+import {
+  generatePlan, todaysChoices, shouldTriggerPanic, closeDays, parkTask, finishTask, addReflection, emptyData,
+  routineDueOn, routinesDue, sessionTracks, toggleRoutineStep, doneRoutineIds, completeTask, reopenTask, closeSession,
+  suggestRoutineSteps, SESSION_LENGTHS, ROUTINE_TRACK, type Routine,
+} from "./valuegap";
 
 describe("valuegap", () => {
   it("parking keeps a step unfinished with its return note", () => {
@@ -42,5 +46,66 @@ describe("valuegap", () => {
   it("missed days are logged neutrally as OTHER_PRIORITIES", () => {
     const log = closeDays([{ date: "2026-10-11", status: "COMPLETED" }], "2026-10-11", "2026-10-14");
     expect(log.filter((e) => e.status === "OTHER_PRIORITIES").map((e) => e.date)).toEqual(["2026-10-12", "2026-10-13"]);
+  });
+});
+
+describe("work sessions and routines", () => {
+  const routine = (days: number[]): Routine => ({ id: "r", name: "Visa upp mig på sociala medier", days, steps: [{ id: "s1", title: "Skriv 3 meningar" }], createdAt: "2026-12-01" });
+  const monday = "2026-12-14", tuesday = "2026-12-15", sunday = "2026-12-20";
+
+  it("session lengths are 15, 25 and 45 minutes", () => {
+    expect(SESSION_LENGTHS).toEqual([15, 25, 45]);
+  });
+  it("an every-day routine is due every day", () => {
+    [monday, tuesday, sunday].forEach((d) => expect(routineDueOn(routine([]), d)).toBe(true));
+  });
+  it("a routine for Mån and Sön is due only those days", () => {
+    const r = routine([0, 6]);
+    expect(routineDueOn(r, monday)).toBe(true);
+    expect(routineDueOn(r, tuesday)).toBe(false);
+    expect(routineDueOn(r, sunday)).toBe(true);
+    expect(routinesDue([r], tuesday)).toHaveLength(0);
+  });
+  it("project picker is needed only with more than one track", () => {
+    const one = generatePlan("a", 0, 1, false);
+    expect(sessionTracks([one], [], monday)).toHaveLength(1);
+    expect(sessionTracks([one, { ...generatePlan("b", 0, 1, false), paused: true }], [], monday)).toHaveLength(1);
+    const withRoutine = sessionTracks([one], [routine([])], monday);
+    expect(withRoutine.map((t) => t.id)).toEqual([one.id, ROUTINE_TRACK]);
+    expect(sessionTracks([one], [routine([1])], monday)).toHaveLength(1);
+  });
+  it("a routine step checked today is logged, can be undone and is open again tomorrow", () => {
+    const checked = toggleRoutineStep({ ...emptyData, routines: [routine([])] }, "s1", "Skriv 3 meningar", monday);
+    expect(doneRoutineIds(checked, monday)).toEqual(["s1"]);
+    expect(checked.historyLog).toEqual([{ date: monday, status: "COMPLETED", taskName: "Skriv 3 meningar" }]);
+    expect(doneRoutineIds(checked, tuesday)).toEqual([]);
+    const undone = toggleRoutineStep(checked, "s1", "Skriv 3 meningar", monday);
+    expect(doneRoutineIds(undone, monday)).toEqual([]);
+    expect(undone.historyLog).toHaveLength(0);
+  });
+  it("a step checked off during a session is done and logged, and can be reopened", () => {
+    const p = generatePlan("a", 0, 1, false);
+    const id = p.phases[0]!.tasks[0]!.id;
+    const done = completeTask({ ...emptyData, projects: [p] }, id, monday, "2026-12-14T10:00:00Z");
+    expect(done.projects[0]!.phases[0]!.tasks[0]!.done).toBe(true);
+    expect(done.historyLog).toEqual([{ date: monday, status: "COMPLETED", taskName: p.phases[0]!.tasks[0]!.title, ambitionId: p.id }]);
+    const back = reopenTask(done, id, monday);
+    expect(back.projects[0]!.phases[0]!.tasks[0]!.done).toBe(false);
+    expect(back.historyLog).toHaveLength(0);
+  });
+  it("a closed session is saved; with nothing checked it still counts as showing up", () => {
+    const empty = closeSession(emptyData, { date: monday, title: "Boken", minutes: 25, items: [], ambitionId: "p1" });
+    expect(empty.sessions[0]).toMatchObject({ date: monday, title: "Boken", minutes: 25, items: [] });
+    expect(empty.historyLog).toEqual([{ date: monday, status: "COMPLETED", taskName: "Du dök upp och gav tid till Boken", ambitionId: "p1" }]);
+    const full = closeSession(emptyData, { date: monday, title: "Boken", minutes: 15, items: ["Rubrik"] });
+    expect(full.sessions).toHaveLength(1);
+    expect(full.historyLog).toHaveLength(0);
+  });
+  it("fallback suggestions give 3–4 steps for any routine name", () => {
+    ["Visa upp mig på sociala medier", "Promenad", "Något helt annat", ""].forEach((n) => {
+      const steps = suggestRoutineSteps(n);
+      expect(steps.length).toBeGreaterThanOrEqual(3);
+      expect(steps.length).toBeLessThanOrEqual(4);
+    });
   });
 });
