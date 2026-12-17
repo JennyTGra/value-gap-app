@@ -21,7 +21,7 @@ export type LogStatus = "COMPLETED" | "OTHER_PRIORITIES" | "RECOVERY";
 export type LogEntry = { date: string; status: LogStatus; taskName?: string; ambitionId?: string | undefined };
 
 /** days: empty = every day, otherwise weekday indexes with 0 = Monday … 6 = Sunday. */
-export type Routine = { id: string; name: string; days: number[]; steps: { id: string; title: string }[]; createdAt: string };
+export type Routine = { id: string; name: string; days: number[]; steps: { id: string; title: string; note?: string }[]; createdAt: string };
 export type SessionLog = { id: string; date: string; title: string; minutes: number; items: string[]; ambitionId?: string | undefined };
 
 export type AppData = {
@@ -197,8 +197,9 @@ export function closeDays(log: LogEntry[], lastOpen: string | null, today: strin
 /* ---------------- Work sessions & routines ---------------- */
 export const WEEKDAYS = ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"];
 export const SESSION_LENGTHS = [15, 25, 45];
-export const ROUTINE_TRACK = "__routines";
-export const ROUTINE_TRACK_TITLE = "Dagliga rutiner / Närvaro";
+const ROUTINE_TRACK_PREFIX = "routine:";
+export const routineTrackId = (routineId: string) => ROUTINE_TRACK_PREFIX + routineId;
+export const isRoutineTrack = (trackId: string) => trackId.startsWith(ROUTINE_TRACK_PREFIX);
 
 export function weekdayIndex(key: string) {
   return (new Date(key + "T12:00:00Z").getUTCDay() + 6) % 7;
@@ -216,10 +217,10 @@ export function doneRoutineIds(d: AppData, today: string) {
   return d.routineDone.date === today ? d.routineDone.ids : [];
 }
 
-/** What a work session can be about: every active project, plus today's routines when there are any. */
+/** What a work session can be about: every active project, plus each of today's routines by its own name. */
 export function sessionTracks(projects: Project[], routines: Routine[], today: string) {
   const tracks = projects.filter((p) => !p.paused && currentPhaseIndex(p) < p.phases.length).map((p) => ({ id: p.id, title: p.title }));
-  if (routinesDue(routines, today).length) tracks.push({ id: ROUTINE_TRACK, title: ROUTINE_TRACK_TITLE });
+  routinesDue(routines, today).forEach((r) => tracks.push({ id: routineTrackId(r.id), title: r.name }));
   return tracks;
 }
 
@@ -272,9 +273,27 @@ export function showedUpLine(title: string) {
   return `Du dök upp och gav tid till ${title}`;
 }
 
+/** The work-log line for a session without check-offs: it always carries the time spent. */
+export function showedUpLog(title: string, minutes: number) {
+  return `Dök upp i ${minutes} min – ${title}`;
+}
+
+/** Swap two steps' places, so the order chosen in today's view is kept. */
+export function swapTasks(d: AppData, aId: string, bId: string): AppData {
+  const all = d.projects.flatMap((p) => p.phases.flatMap((ph) => ph.tasks));
+  const a = all.find((t) => t.id === aId), b = all.find((t) => t.id === bId);
+  if (!a || !b || a === b) return d;
+  return { ...d, projects: d.projects.map((p) => ({ ...p, phases: p.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => (t.id === aId ? b : t.id === bId ? a : t)) })) })) };
+}
+
+/** Keep a short note on one routine step, so it is easy to pick up next time. */
+export function setRoutineStepNote(d: AppData, routineId: string, stepId: string, note: string): AppData {
+  return { ...d, routines: d.routines.map((r) => r.id !== routineId ? r : { ...r, steps: r.steps.map((s) => (s.id === stepId ? { ...s, note: note.trim() } : s)) }) };
+}
+
 /** Save a finished work session. A session without checked steps still counts as showing up. */
 export function closeSession(d: AppData, s: Omit<SessionLog, "id">): AppData {
-  const historyLog: LogEntry[] = s.items.length ? d.historyLog : [...d.historyLog, { date: s.date, status: "COMPLETED", taskName: showedUpLine(s.title), ambitionId: s.ambitionId }];
+  const historyLog: LogEntry[] = s.items.length ? d.historyLog : [...d.historyLog, { date: s.date, status: "COMPLETED", taskName: showedUpLog(s.title, s.minutes), ambitionId: s.ambitionId }];
   return { ...d, historyLog, sessions: [{ ...s, id: uid() }, ...d.sessions].slice(0, 200) };
 }
 

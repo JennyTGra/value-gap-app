@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   generatePlan, todaysChoices, shouldTriggerPanic, closeDays, parkTask, finishTask, addReflection, emptyData,
   routineDueOn, routinesDue, sessionTracks, toggleRoutineStep, doneRoutineIds, completeTask, reopenTask, closeSession,
-  suggestRoutineSteps, openingView, SESSION_LENGTHS, ROUTINE_TRACK, type Routine,
+  suggestRoutineSteps, openingView, SESSION_LENGTHS, routineTrackId, isRoutineTrack, swapTasks, setRoutineStepNote, type Routine,
 } from "./valuegap";
 
 describe("valuegap", () => {
@@ -71,7 +71,7 @@ describe("work sessions and routines", () => {
     expect(sessionTracks([one], [], monday)).toHaveLength(1);
     expect(sessionTracks([one, { ...generatePlan("b", 0, 1, false), paused: true }], [], monday)).toHaveLength(1);
     const withRoutine = sessionTracks([one], [routine([])], monday);
-    expect(withRoutine.map((t) => t.id)).toEqual([one.id, ROUTINE_TRACK]);
+    expect(withRoutine.map((t) => t.id)).toEqual([one.id, routineTrackId("r")]);
     expect(sessionTracks([one], [routine([1])], monday)).toHaveLength(1);
   });
   it("a routine step checked today is logged, can be undone and is open again tomorrow", () => {
@@ -96,10 +96,27 @@ describe("work sessions and routines", () => {
   it("a closed session is saved; with nothing checked it still counts as showing up", () => {
     const empty = closeSession(emptyData, { date: monday, title: "Boken", minutes: 25, items: [], ambitionId: "p1" });
     expect(empty.sessions[0]).toMatchObject({ date: monday, title: "Boken", minutes: 25, items: [] });
-    expect(empty.historyLog).toEqual([{ date: monday, status: "COMPLETED", taskName: "Du dök upp och gav tid till Boken", ambitionId: "p1" }]);
+    expect(empty.historyLog).toEqual([{ date: monday, status: "COMPLETED", taskName: "Dök upp i 25 min – Boken", ambitionId: "p1" }]);
     const full = closeSession(emptyData, { date: monday, title: "Boken", minutes: 15, items: ["Rubrik"] });
     expect(full.sessions).toHaveLength(1);
     expect(full.historyLog).toHaveLength(0);
+  });
+  it("each routine due today is its own session track, named after the routine", () => {
+    const other: Routine = { ...routine([]), id: "r2", name: "Kvällsrunda" };
+    const tracks = sessionTracks([], [routine([]), other, { ...routine([1]), id: "r3", name: "Bara tisdagar" }], monday);
+    expect(tracks.map((t) => t.title)).toEqual(["Visa upp mig på sociala medier", "Kvällsrunda"]);
+    expect(tracks.every((t) => isRoutineTrack(t.id))).toBe(true);
+  });
+  it("swapping today's two steps keeps the new order", () => {
+    const p = generatePlan("a", 0, 1, false);
+    const [a, b] = todaysChoices(p, monday);
+    const swapped = swapTasks({ ...emptyData, projects: [p] }, a!.id, b!.id);
+    expect(todaysChoices(swapped.projects[0], monday).map((t) => t.id)).toEqual([b!.id, a!.id]);
+    expect(swapped.projects[0]!.phases[0]!.tasks).toHaveLength(p.phases[0]!.tasks.length);
+  });
+  it("a note is kept on the routine step it was written for", () => {
+    const d = setRoutineStepNote({ ...emptyData, routines: [routine([])] }, "r", "s1", "  Fortsätt vid bild två  ");
+    expect(d.routines[0]!.steps[0]).toMatchObject({ id: "s1", note: "Fortsätt vid bild två" });
   });
   it("fallback suggestions give 3–4 steps for any routine name", () => {
     ["Visa upp mig på sociala medier", "Promenad", "Något helt annat", ""].forEach((n) => {

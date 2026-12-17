@@ -15,3 +15,5 @@
 - Put routine and session rules (due days, check-off, closing a session) in valuegap helpers and persist routines, sessions and today's routine check-offs as meta rows; this keeps them testable and avoids a schema migration.
 - Keep header and main in one shared `max-w-4xl` shell and use the shared pill `Button` sizes for actions; one width and one button shape keep every screen in proportion.
 - Decide the opening view with `openingView` in valuegap helpers and keep test feedback notes in localStorage through `src/lib/feedback.ts`; feedback must survive an app reset and stay out of the app-data sync.
+- Keep countdown rules (end timestamp, pause, resume) in `src/lib/timer.ts` and store running focus and work-session timers in localStorage there; a timer must survive navigation and reload without entering the app-data sync.
+- Edit phases and steps through the shared `PhaseEditor` in both the plan creator and the ambition overview; one editor keeps delete, add and growing text fields identical.

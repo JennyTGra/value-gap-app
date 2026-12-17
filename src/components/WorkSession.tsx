@@ -1,73 +1,109 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, Plus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowRight, Check, Pause, Play, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ROUTINE_TRACK, SESSION_LENGTHS, showedUpLine, todaysChoices, type Project, type Routine } from "@/lib/valuegap";
+import { StepNote } from "@/components/RoutinesPanel";
+import { isRoutineTrack, routineTrackId, SESSION_LENGTHS, showedUpLine, todaysChoices, type Project, type Routine } from "@/lib/valuegap";
+import {
+  askToNotify, CHIME_KEY, clearStored, clock, isPaused, loadStored, notify, pauseCountdown, playChime, resumeCountdown, saveStored,
+  secondsLeft, startCountdown, WORK_SESSION_KEY, type Countdown,
+} from "@/lib/timer";
 
 type Item = { key: string; title: string; kind: "task" | "routine" | "extra" };
 export type SessionResult = { title: string; minutes: number; items: string[]; ambitionId?: string | undefined };
+/** What is kept in this browser so a session survives leaving the view or reloading the page. */
+export type SavedSession = {
+  date: string; stage: "active" | "summary"; trackId: string; countdown: Countdown; flow: boolean; items: Item[];
+  startedAt: number; pausedTotal: number; pausedAt: number | null;
+};
 
 const pill = (on: boolean) =>
   `rounded-full border px-4 py-2 text-sm transition ${on ? "border-primary bg-accent font-medium" : "bg-card hover:bg-secondary"}`;
-const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
 export default function WorkSession(props: {
-  tracks: { id: string; title: string }[]; initialTrack: string | null;
+  tracks: { id: string; title: string }[]; initialTrack: string | null; resume: boolean;
   projects: Project[]; routines: Routine[]; routineDone: string[]; today: string;
   onToggleTask: (taskId: string, done: boolean) => void;
   onToggleRoutine: (stepId: string, title: string) => void;
+  onRoutineNote: (routineId: string, stepId: string, note: string) => void;
   onExtra: (title: string, ambitionId: string | null) => void;
   onFinish: (s: SessionResult) => void; onCancel: () => void;
 }) {
   const { tracks, projects, routines, routineDone, today } = props;
-  const [stage, setStage] = useState<"setup" | "active" | "summary">("setup");
+  const [init] = useState(() => {
+    const s = props.resume ? loadStored<SavedSession>(WORK_SESSION_KEY) : null;
+    return s && s.date === today && tracks.some((t) => t.id === s.trackId) ? s : null;
+  });
+  const [stage, setStage] = useState<"setup" | "active" | "summary">(init?.stage ?? "setup");
   const [trackId, setTrackId] = useState<string | null>(
-    tracks.length === 1 ? tracks[0]?.id ?? null : tracks.find((t) => t.id === props.initialTrack)?.id ?? null,
+    init?.trackId ?? (tracks.length === 1 ? tracks[0]?.id ?? null : tracks.find((t) => t.id === props.initialTrack)?.id ?? null),
   );
   const [minutes, setMinutes] = useState(25);
   const [custom, setCustom] = useState("");
-  const [left, setLeft] = useState(0);
-  const [flow, setFlow] = useState(false);
-  const [items, setItems] = useState<Item[]>([]);
+  const [countdown, setCountdown] = useState<Countdown>(init?.countdown ?? { end: null, pausedLeft: null });
+  const [flow, setFlow] = useState(init?.flow ?? false);
+  const [items, setItems] = useState<Item[]>(init?.items ?? []);
+  const [startedAt, setStartedAt] = useState(init?.startedAt ?? 0);
+  // Time on hold (paused, or resting on the summary) never counts as worked time.
+  const [pausedTotal, setPausedTotal] = useState(init?.pausedTotal ?? 0);
+  const [pausedAt, setPausedAt] = useState<number | null>(init?.pausedAt ?? null);
+  const [chime, setChime] = useState(() => loadStored<boolean>(CHIME_KEY) === true);
   const [extra, setExtra] = useState("");
   const [extending, setExtending] = useState(false);
-  const end = useRef(0);
-  const startedAt = useRef(0);
+  const [, tick] = useState(0);
 
   const track = tracks.find((t) => t.id === trackId);
   const project = projects.find((p) => p.id === trackId);
-  const ambitionId = trackId && trackId !== ROUTINE_TRACK ? trackId : null;
+  const routine = routines.find((r) => routineTrackId(r.id) === trackId);
+  const ambitionId = project?.id ?? null;
   const customMinutes = Math.round(Number(custom));
   const chosen = custom.trim() ? customMinutes : minutes;
   const valid = Number.isFinite(chosen) && chosen >= 1 && chosen <= 240;
+  const paused = stage === "active" && !flow && isPaused(countdown);
+  const left = secondsLeft(countdown, Date.now());
+  const title = track?.title ?? "";
 
-  const run = (m: number) => { end.current = Date.now() + m * 60000; setLeft(m * 60); setFlow(false); setExtending(false); setStage("active"); };
-  const start = () => { startedAt.current = Date.now(); run(chosen); };
+  const unhold = (now: number) => { if (pausedAt !== null) { setPausedTotal((t) => t + now - pausedAt); setPausedAt(null); } };
+  const run = (m: number) => { const now = Date.now(); unhold(now); setCountdown(startCountdown(m, now)); setFlow(false); setExtending(false); setStage("active"); };
+  const start = () => { const now = Date.now(); setStartedAt(now); setPausedTotal(0); setPausedAt(null); setCountdown(startCountdown(chosen, now)); setFlow(false); setStage("active"); };
+  const togglePause = () => {
+    const now = Date.now();
+    if (paused) { unhold(now); setCountdown(resumeCountdown(countdown, now)); }
+    else { setPausedAt(now); setCountdown(pauseCountdown(countdown, now)); }
+  };
+  const toggleChime = () => { const on = !chime; setChime(on); saveStored(CHIME_KEY, on); if (on) { askToNotify(); playChime(); } };
 
   useEffect(() => {
-    if (stage !== "active" || flow) return;
-    const i = setInterval(() => {
-      const s = Math.max(0, Math.ceil((end.current - Date.now()) / 1000));
-      setLeft(s);
-      if (s === 0) setStage("summary");
-    }, 250);
-    return () => clearInterval(i);
-  }, [stage, flow]);
+    if (stage === "setup" || !trackId) return;
+    saveStored(WORK_SESSION_KEY, { date: today, stage, trackId, countdown, flow, items, startedAt, pausedTotal, pausedAt } satisfies SavedSession);
+  }, [today, stage, trackId, countdown, flow, items, startedAt, pausedTotal, pausedAt]);
 
-  const toggleTask = (id: string, title: string) => {
+  useEffect(() => {
+    if (stage !== "active" || flow || isPaused(countdown)) return;
+    const check = () => {
+      if (secondsLeft(countdown, Date.now()) > 0) { tick((n) => n + 1); return; }
+      setPausedAt(countdown.end ?? Date.now());
+      setStage("summary");
+      if (chime) { playChime(); notify("Tiden är ute", `Dags att stämma av: ${title}`); }
+    };
+    const i = setInterval(check, 250);
+    return () => clearInterval(i);
+  }, [stage, flow, countdown, chime, title]);
+
+  const toggleTask = (id: string, taskTitle: string) => {
     const was = items.some((i) => i.key === id);
-    setItems(was ? items.filter((i) => i.key !== id) : [...items, { key: id, title, kind: "task" }]);
+    setItems(was ? items.filter((i) => i.key !== id) : [...items, { key: id, title: taskTitle, kind: "task" }]);
     props.onToggleTask(id, !was);
   };
-  const toggleRoutine = (id: string, title: string) => {
+  const toggleRoutine = (id: string, stepTitle: string) => {
     const was = routineDone.includes(id);
-    setItems(was ? items.filter((i) => i.key !== id) : [...items, { key: id, title, kind: "routine" }]);
-    props.onToggleRoutine(id, title);
+    setItems(was ? items.filter((i) => i.key !== id) : [...items, { key: id, title: stepTitle, kind: "routine" }]);
+    props.onToggleRoutine(id, stepTitle);
   };
   const addExtra = () => {
-    const title = extra.trim();
-    if (!title) return;
-    setItems([...items, { key: `extra-${items.length}-${Date.now()}`, title, kind: "extra" }]);
-    props.onExtra(title, ambitionId);
+    const t = extra.trim();
+    if (!t) return;
+    setItems([...items, { key: `extra-${items.length}-${Date.now()}`, title: t, kind: "extra" }]);
+    props.onExtra(t, ambitionId);
     setExtra("");
   };
 
@@ -86,14 +122,14 @@ export default function WorkSession(props: {
                   <button key={t.id} role="radio" aria-checked={on} onClick={() => setTrackId(t.id)}
                     className={`flex items-center gap-3 rounded-xl border px-4 py-3.5 text-left text-sm font-medium transition ${on ? "border-sand-deep bg-champagne/60" : "bg-background hover:bg-secondary"}`}>
                     <span className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border ${on ? "border-primary bg-primary text-primary-foreground" : ""}`}>{on && <Check size={10} />}</span>
-                    <span className="min-w-0">{t.title}</span>
+                    <span className="min-w-0">{t.title}{isRoutineTrack(t.id) && <span className="block text-xs font-normal text-muted-foreground">Rutin</span>}</span>
                   </button>
                 );
               })}
             </div>
           </fieldset>
         )}
-        {tracks.length === 1 && <h1 className="mt-4 text-2xl sm:text-3xl">{track?.title}</h1>}
+        {tracks.length === 1 && <h1 className="mt-4 text-2xl sm:text-3xl">{title}</h1>}
         <fieldset className="mt-10">
           <legend className="text-lg font-medium">Hur länge vill du jobba innan vi stämmer av?</legend>
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -107,7 +143,11 @@ export default function WorkSession(props: {
             </label>
           </div>
         </fieldset>
-        <div className="mt-12 flex items-center justify-between gap-4">
+        <button role="switch" aria-checked={chime} onClick={toggleChime} className="mt-10 flex w-full items-center justify-between gap-4 rounded-xl border bg-background px-4 py-3.5 text-left text-sm transition hover:bg-secondary">
+          <span className="min-w-0"><span className="font-medium">Mjuk signal när tiden är ute</span><span className="block text-xs text-muted-foreground">Valfritt. En stilla ton och en notis om fliken ligger i bakgrunden.</span></span>
+          <span className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${chime ? "bg-primary" : "bg-border"}`}><span className={`h-5 w-5 rounded-full bg-card shadow-sm transition-transform ${chime ? "translate-x-5" : ""}`} /></span>
+        </button>
+        <div className="mt-10 flex items-center justify-between gap-4">
           <button className="text-sm text-muted-foreground hover:text-foreground" onClick={props.onCancel}>Avbryt</button>
           <Button size="lg" disabled={!track || !valid} onClick={start}>Starta passet <ArrowRight /></Button>
         </div>
@@ -115,17 +155,18 @@ export default function WorkSession(props: {
     );
   }
 
-  /* ---------- Shared checklist ---------- */
+  /* ---------- Checklist: only what the chosen project or routine holds ---------- */
   const open = todaysChoices(project, today).filter((t) => !items.some((i) => i.key === t.id));
   const Box = ({ on }: { on: boolean }) => (
     <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border transition ${on ? "border-success bg-success text-success-foreground" : "bg-card"}`}>{on && <Check size={13} />}</span>
   );
-  const row = "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm hover:bg-secondary";
+  const row = "flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left text-sm leading-snug hover:bg-secondary";
+  const eyebrow = "px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground";
   const checklist = (
     <div className="grid gap-6 text-left">
       {project && (
         <div>
-          <p className="px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">Dina mikrosteg</p>
+          <p className={eyebrow}>Dina mikrosteg</p>
           <ul className="mt-2 grid gap-0.5">
             {items.filter((i) => i.kind === "task").map((i) => (
               <li key={i.key}><button role="checkbox" aria-checked className={row} onClick={() => toggleTask(i.key, i.title)}><Box on /><span className="min-w-0 text-muted-foreground line-through">{i.title}</span></button></li>
@@ -137,17 +178,22 @@ export default function WorkSession(props: {
           </ul>
         </div>
       )}
-      {routines.map((r) => (
-        <div key={r.id}>
-          <p className="px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">Rutin · {r.name}</p>
-          <ul className="mt-2 grid gap-0.5">
-            {r.steps.map((s) => {
+      {routine && (
+        <div>
+          <p className={eyebrow}>Steg i rutinen</p>
+          <ol className="mt-2 grid gap-1">
+            {routine.steps.map((s, n) => {
               const on = routineDone.includes(s.id);
-              return <li key={s.id}><button role="checkbox" aria-checked={on} className={row} onClick={() => toggleRoutine(s.id, s.title)}><Box on={on} /><span className={`min-w-0 ${on ? "text-muted-foreground line-through" : ""}`}>{s.title}</span></button></li>;
+              return (
+                <li key={s.id}>
+                  <button role="checkbox" aria-checked={on} className={row} onClick={() => toggleRoutine(s.id, s.title)}><Box on={on} /><span className={`min-w-0 ${on ? "text-muted-foreground line-through" : ""}`}><span className="mr-1.5 text-xs tabular-nums text-muted-foreground">{n + 1}.</span>{s.title}</span></button>
+                  <div className="pb-1 pl-11 pr-3"><StepNote note={s.note ?? ""} label={s.title} onSave={(text) => props.onRoutineNote(routine.id, s.id, text)} /></div>
+                </li>
+              );
             })}
-          </ul>
+          </ol>
         </div>
-      ))}
+      )}
       <div>
         {items.some((i) => i.kind === "extra") && (
           <ul className="mb-2 grid gap-0.5">
@@ -169,32 +215,33 @@ export default function WorkSession(props: {
   if (stage === "active") {
     return (
       <section className="animate-fade-up mx-auto max-w-2xl">
-        <p className="text-center text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">{track?.title}</p>
-        <p role="timer" aria-label="Återstående tid" className="mt-6 text-center font-serif text-6xl font-light tabular-nums tracking-tight sm:text-7xl">{flow ? "Flow" : fmt(left)}</p>
-        <p className="mt-3 text-center text-sm text-muted-foreground">{flow ? "Ingen timer – jobba så länge det känns bra." : "Vi stämmer av när tiden är ute."}</p>
+        <p className="text-center text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">{title}</p>
+        <p role="timer" aria-label="Återstående tid" className="mt-6 text-center font-serif text-6xl font-light tabular-nums tracking-tight sm:text-7xl">{flow ? "Flow" : clock(left)}</p>
+        <p role="status" className="mt-3 text-center text-sm text-muted-foreground">{flow ? "Ingen timer – jobba så länge det känns bra." : paused ? "Passet är pausat. Tiden står still tills du återupptar." : "Vi stämmer av när tiden är ute."}</p>
         <div className="mt-10 rounded-2xl border bg-card p-4 shadow-soft sm:p-7">{checklist}</div>
-        <div className="mt-8 text-center">
-          <Button variant="outline" size="lg" className="h-11 px-6 text-sm" onClick={() => setStage("summary")}>Stäm av nu</Button>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          {!flow && <Button variant="outline" size="lg" className="h-11 px-6 text-sm" onClick={togglePause}>{paused ? <><Play /> Återuppta</> : <><Pause /> Pausa passet</>}</Button>}
+          <Button variant="outline" size="lg" className="h-11 px-6 text-sm" onClick={() => { setPausedAt(pausedAt ?? Date.now()); setStage("summary"); }}>Stäm av nu</Button>
         </div>
       </section>
     );
   }
 
   /* ---------- Step 3: summary ---------- */
-  const elapsed = Math.max(1, Math.round((Date.now() - startedAt.current) / 60000));
+  const elapsed = Math.max(1, Math.round(((pausedAt ?? Date.now()) - startedAt - pausedTotal) / 60000));
   return (
     <section className="animate-fade-up mx-auto max-w-2xl">
       <div role="status" className="rounded-2xl border border-success/40 bg-success-soft p-8 shadow-soft sm:p-10">
-        <div className="grid h-12 w-12 place-items-center rounded-full bg-success text-success-foreground animate-ring"><Check size={22} /></div>
+        <div className="grid h-12 w-12 place-items-center rounded-full bg-success text-success-foreground"><Check size={22} /></div>
         <h1 className="mt-6 text-2xl sm:text-3xl">Bra jobbat, du har åstadkommit det här:</h1>
         {items.length ? (
           <ul className="mt-5 list-disc space-y-2 pl-5 marker:text-success-deep">
             {items.map((i) => <li key={i.key}>{i.title}</li>)}
           </ul>
         ) : (
-          <p className="mt-5 text-lg">{showedUpLine(track?.title ?? "")}</p>
+          <p className="mt-5 text-lg">{showedUpLine(title)}</p>
         )}
-        <p className="mt-6 text-sm text-muted-foreground">{track?.title} · {elapsed} min</p>
+        <p className="mt-6 text-sm text-muted-foreground">{title} · {elapsed} min</p>
       </div>
 
       <details className="mt-4 rounded-2xl border bg-card p-5 sm:p-6" open={!items.length}>
@@ -206,14 +253,14 @@ export default function WorkSession(props: {
         <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
           <button className={pill(false)} onClick={() => run(15)}>+15 min</button>
           <button className={pill(false)} onClick={() => run(25)}>+25 min</button>
-          <button className={pill(false)} onClick={() => { setFlow(true); setExtending(false); setStage("active"); }}>Fortsätt i flow utan timer</button>
+          <button className={pill(false)} onClick={() => { unhold(Date.now()); setFlow(true); setExtending(false); setStage("active"); }}>Fortsätt i flow utan timer</button>
           <button className="px-3 text-sm text-muted-foreground" onClick={() => setExtending(false)}>Tillbaka</button>
         </div>
       ) : (
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Button variant="outline" size="lg" onClick={() => setExtending(true)}>Fortsätt jobba</Button>
           <Button size="lg" className="bg-success text-success-foreground hover:bg-success-deep"
-            onClick={() => props.onFinish({ title: track?.title ?? "", minutes: elapsed, items: items.map((i) => i.title), ambitionId: ambitionId ?? undefined })}>
+            onClick={() => { clearStored(WORK_SESSION_KEY); props.onFinish({ title, minutes: elapsed, items: items.map((i) => i.title), ambitionId: ambitionId ?? undefined }); }}>
             Avsluta &amp; stäng passet
           </Button>
         </div>
