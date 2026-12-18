@@ -34,6 +34,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-champagne: var(--champagne);
   --color-sand-deep: var(--sand-deep);
+  --color-ochre: var(--ochre);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
@@ -42,24 +43,25 @@
 }
 
 :root {
-  --radius: 0.875rem;
+  --radius: 0.5rem;
   --background: #FDFBF7;
   --foreground: #1A1A1A;
   --card: #FFFFFF;
   --card-foreground: #1A1A1A;
   --popover: #FFFFFF;
   --popover-foreground: #1A1A1A;
-  --primary: #D97706;
-  --primary-hover: #B45309;
+  --primary: #1A1A1A;
+  --primary-hover: #333333;
   --primary-foreground: #FFFFFF;
   --secondary: #F5F1EA;
   --secondary-foreground: #1A1A1A;
   --muted: #FAF8F5;
-  --muted-foreground: #4D5057;
-  --accent: #FEF3C7;
+  --muted-foreground: #4A5568;
+  --accent: #F5ECDD;
   --accent-foreground: #1A1A1A;
-  --champagne: #FEF3C7;
-  --sand-deep: #B45309;
+  --champagne: #F5ECDD;
+  --sand-deep: #C5802B;
+  --ochre: #C5802B;
   --success: #10B981;
   --success-deep: #059669;
   --success-soft: #ECFDF5;
@@ -69,8 +71,7 @@
   --destructive-foreground: #FFFFFF;
   --border: #E2E8F0;
   --input: #E2E8F0;
-  --ring: #D97706;
-  --shadow-soft: 0 1px 2px rgb(10 11 13 / 4%), 0 12px 40px -16px rgb(10 11 13 / 10%);
+  --ring: #C5802B;
 }
 
 @layer base {
@@ -79,21 +80,13 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.65;
     -webkit-font-smoothing: antialiased;
   }
-  h1, h2, h3 { font-family: var(--font-serif); font-variation-settings: "opsz" 32; font-weight: 500; letter-spacing: -0.025em; text-wrap: balance; }
-  h1 { line-height: 1.15; }
+  h1, h2, h3 { font-family: var(--font-serif); font-variation-settings: "opsz" 32; font-weight: 400; letter-spacing: -0.02em; line-height: 1.1; text-wrap: balance; }
   p, li { text-wrap: pretty; }
 }
-
-@utility shadow-soft { box-shadow: var(--shadow-soft); }
-
-@keyframes vg-ring {
-  0% { box-shadow: 0 0 0 0 oklch(0.7 0.15 162 / 50%); transform: scale(0.92); }
-  60% { box-shadow: 0 0 0 28px oklch(0.7 0.15 162 / 0%); transform: scale(1); }
-  100% { box-shadow: 0 0 0 0 oklch(0.7 0.15 162 / 0%); transform: scale(1); }
-}
-@utility animate-ring { animation: vg-ring 2.4s ease-out infinite; }
 
 @keyframes vg-slide { from { transform: translateY(-120%); opacity: 0; } to { transform: none; opacity: 1; } }
 @utility animate-slide-down { animation: vg-slide 0.6s cubic-bezier(.2,.8,.2,1) both; }

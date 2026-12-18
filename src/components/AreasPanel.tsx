@@ -3,7 +3,7 @@ import { Check, Pencil, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { areaContents, WEEKDAYS, type AppData, type Area, type Routine } from "@/lib/valuegap";
 
-const eyebrow = "text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground";
+const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre";
 const field = "w-full rounded-xl border bg-background px-4 py-2.5 text-sm outline-hidden focus:ring-2 focus:ring-ring";
 const cadence = (r: Routine) => (r.days.length ? [...r.days].sort().map((d) => WEEKDAYS[d]).join(", ") : "Varje dag");
 
@@ -60,7 +60,7 @@ function AreaCard({ area, data, ...props }: Props & { area: Area | null }) {
         </div>
       ) : (
         <div className="flex items-start justify-between gap-3">
-          <h3 className="min-w-0 font-serif text-lg font-medium tracking-tight">{label}</h3>
+          <h3 className="min-w-0 text-[19px] font-medium leading-[1.35]">{label}</h3>
           {area && (
             <span className="flex shrink-0 items-center gap-3 text-muted-foreground">
               <button aria-label={`Byt namn på ${area.name}`} className="hover:text-foreground" onClick={() => { setName(area.name); setEditing(true); }}><Pencil size={13} /></button>

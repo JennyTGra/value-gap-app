@@ -28,8 +28,8 @@ export default function FeedbackNotes({ view }: { view: string }) {
         <MessageCircle size={16} />
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/15 p-4 backdrop-blur-[2px]" onClick={() => setOpen(false)}>
-          <div role="dialog" aria-label="Tankar & feedback under testning" className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border bg-card p-6 shadow-soft" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/15 p-4" onClick={() => setOpen(false)}>
+          <div role="dialog" aria-label="Tankar & feedback under testning" className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border bg-card p-6" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between gap-4">
               <h2 className="text-lg">Tankar &amp; feedback under testning</h2>
               <button aria-label="Stäng" onClick={() => setOpen(false)} className="text-muted-foreground"><X size={18} /></button>
@@ -45,7 +45,7 @@ export default function FeedbackNotes({ view }: { view: string }) {
             {notes.length > 0 && (
               <>
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-                  <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">Sparade tankar ({notes.length})</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre">Sparade tankar ({notes.length})</p>
                   <Button variant="outline" size="sm" onClick={copy}>Kopiera alla tankar för chatten</Button>
                 </div>
                 <ul className="mt-3 min-h-0 space-y-2 overflow-y-auto pr-1">

@@ -110,8 +110,8 @@ export default function WorkSession(props: {
   /* ---------- Step 1: choose project and length ---------- */
   if (stage === "setup") {
     return (
-      <section className="animate-fade-up mx-auto max-w-2xl rounded-2xl border bg-card p-6 shadow-soft sm:p-10">
-        <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">Arbetspass</p>
+      <section className="animate-fade-up mx-auto max-w-2xl rounded-2xl border bg-card p-6 sm:p-10">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre">Arbetspass</p>
         {tracks.length > 1 && (
           <fieldset className="mt-6">
             <legend className="text-lg font-medium">Vilket projekt vill du fokusera på nu?</legend>
@@ -145,7 +145,7 @@ export default function WorkSession(props: {
         </fieldset>
         <button role="switch" aria-checked={chime} onClick={toggleChime} className="mt-10 flex w-full items-center justify-between gap-4 rounded-xl border bg-background px-4 py-3.5 text-left text-sm transition hover:bg-secondary">
           <span className="min-w-0"><span className="font-medium">Mjuk signal när tiden är ute</span><span className="block text-xs text-muted-foreground">Valfritt. En stilla ton och en notis om fliken ligger i bakgrunden.</span></span>
-          <span className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${chime ? "bg-primary" : "bg-border"}`}><span className={`h-5 w-5 rounded-full bg-card shadow-sm transition-transform ${chime ? "translate-x-5" : ""}`} /></span>
+          <span className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${chime ? "bg-primary" : "bg-border"}`}><span className={`h-5 w-5 rounded-full bg-card transition-transform ${chime ? "translate-x-5" : ""}`} /></span>
         </button>
         <div className="mt-10 flex items-center justify-between gap-4">
           <button className="text-sm text-muted-foreground hover:text-foreground" onClick={props.onCancel}>Avbryt</button>
@@ -161,7 +161,7 @@ export default function WorkSession(props: {
     <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border transition ${on ? "border-success bg-success text-success-foreground" : "bg-card"}`}>{on && <Check size={13} />}</span>
   );
   const row = "flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left text-sm leading-snug hover:bg-secondary";
-  const eyebrow = "px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground";
+  const eyebrow = "px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre";
   const checklist = (
     <div className="grid gap-6 text-left">
       {project && (
@@ -215,10 +215,10 @@ export default function WorkSession(props: {
   if (stage === "active") {
     return (
       <section className="animate-fade-up mx-auto max-w-2xl">
-        <p className="text-center text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">{title}</p>
+        <p className="text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre">{title}</p>
         <p role="timer" aria-label="Återstående tid" className="mt-6 text-center font-serif text-6xl font-light tabular-nums tracking-tight sm:text-7xl">{flow ? "Flow" : clock(left)}</p>
         <p role="status" className="mt-3 text-center text-sm text-muted-foreground">{flow ? "Ingen timer – jobba så länge det känns bra." : paused ? "Passet är pausat. Tiden står still tills du återupptar." : "Vi stämmer av när tiden är ute."}</p>
-        <div className="mt-10 rounded-2xl border bg-card p-4 shadow-soft sm:p-7">{checklist}</div>
+        <div className="mt-10 rounded-2xl border bg-card p-4 sm:p-7">{checklist}</div>
         {routine && <div className="mt-4"><StrategyNote routine={routine} /></div>}
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           {!flow && <Button variant="outline" size="lg" className="h-11 px-6 text-sm" onClick={togglePause}>{paused ? <><Play /> Återuppta</> : <><Pause /> Pausa passet</>}</Button>}
@@ -232,7 +232,7 @@ export default function WorkSession(props: {
   const elapsed = Math.max(1, Math.round(((pausedAt ?? Date.now()) - startedAt - pausedTotal) / 60000));
   return (
     <section className="animate-fade-up mx-auto max-w-2xl">
-      <div role="status" className="rounded-2xl border border-success/40 bg-success-soft p-8 shadow-soft sm:p-10">
+      <div role="status" className="rounded-2xl border border-success/40 bg-success-soft p-8 sm:p-10">
         <div className="grid h-12 w-12 place-items-center rounded-full bg-success text-success-foreground"><Check size={22} /></div>
         <h1 className="mt-6 text-2xl sm:text-3xl">Bra jobbat, du har åstadkommit det här:</h1>
         {items.length ? (

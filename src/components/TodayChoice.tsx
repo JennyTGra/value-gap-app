@@ -4,10 +4,10 @@ import { Button } from "@/components/ui/button";
 import { StepNote, StrategyNote } from "@/components/RoutinesPanel";
 import { doneRoutineIds, routineChoices, routinesDue, routineTrackId, todaysChoices, type AppData, type TodayOption } from "@/lib/valuegap";
 
-const card = "rounded-2xl border bg-card shadow-soft";
-const eyebrow = "text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground";
-const pageTitle = "text-3xl sm:text-4xl";
-const tag = "inline-flex max-w-full items-center rounded-full bg-secondary px-3 py-1 text-xs text-muted-foreground";
+const card = "rounded-xl border bg-card";
+const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre";
+const pageTitle = "text-4xl leading-[1.1] md:text-[42px] lg:text-5xl";
+const tag = "inline-flex max-w-full items-center text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre";
 
 type Props = {
   data: AppData; today: string; now: number; shown: TodayOption[]; more: TodayOption[];
@@ -95,13 +95,13 @@ export default function TodayChoice(props: Props) {
         </div>
       ) : !chosen ? (
         <>
-          <ul className={`mt-8 grid gap-4 sm:grid-cols-2 transition-opacity duration-700 ${snoozed ? "opacity-50" : ""}`}>
-            {(showMore ? everything : shown).map((o) => (
+          <ul className={`mt-8 grid gap-5 sm:grid-cols-2 transition-opacity duration-700 ${snoozed ? "opacity-50" : ""}`}>
+            {(showMore ? everything : shown).map((o, i) => (
               <li key={o.id} className="min-w-0">
-                <button onClick={() => pick(o)} className={`${card} flex h-full min-h-40 w-full flex-col items-start p-6 text-left transition hover:border-sand-deep/50 hover:bg-champagne/20 active:scale-[0.99] sm:p-7`}>
-                  <span className={tag}><span className="truncate">{o.area ?? (o.kind === "routine" ? "Rutin" : "Projekt")}</span></span>
-                  <span className="mt-5 font-serif text-xl leading-snug tracking-tight">{o.title}</span>
-                  <span className="mt-auto pt-4 text-sm text-muted-foreground">{o.meta}</span>
+                <button onClick={() => pick(o)} className={`${card} flex h-full min-h-44 w-full flex-col items-start gap-4 p-7 text-left transition hover:border-foreground/30 active:scale-[0.99]`}>
+                  <span aria-hidden="true" className="text-[11px] font-semibold tabular-nums tracking-[0.18em] text-ochre">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="text-[19px] font-medium leading-[1.35]">{o.title}</span>
+                  <span className="mt-auto min-w-0 max-w-full text-xs uppercase tracking-[0.12em] text-muted-foreground"><span className="block truncate">{o.area ?? (o.kind === "routine" ? "Rutin" : "Projekt")}</span><span className="mt-1 block">{o.meta}</span></span>
                 </button>
               </li>
             ))}
@@ -109,9 +109,9 @@ export default function TodayChoice(props: Props) {
           {more.length > 0 && <button className="mt-4 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={() => setShowMore(!showMore)}>{showMore ? "Visa färre" : `Visa ${more.length} till`}</button>}
         </>
       ) : (
-        <article aria-label={chosen.title} className={`${card} animate-fade-up mt-8 p-6 sm:p-9 ${snoozed ? "opacity-60" : ""}`}>
+        <article aria-label={chosen.title} className={`${card} animate-fade-up mt-8 rounded-2xl p-7 sm:p-10 ${snoozed ? "opacity-60" : ""}`}>
           <span className={tag}><span className="truncate">{chosen.area ?? (chosen.kind === "routine" ? "Rutin" : "Projekt")}</span></span>
-          <h2 className="mt-4 font-serif text-2xl leading-snug tracking-tight sm:text-3xl">{chosen.title}</h2>
+          <h2 className="mt-4 text-3xl leading-[1.15] sm:text-4xl">{chosen.title}</h2>
           <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
             <span>{chosen.meta}{routine ? ` · ${routine.steps.length - routine.steps.filter((s) => !done.includes(s.id)).length} av ${routine.steps.length} steg` : ""}</span>
             {project && <button className="inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground" onClick={() => props.onOverview(project.id)}><Target size={12} /> Ambitionsöversikt</button>}

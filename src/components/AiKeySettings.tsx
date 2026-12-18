@@ -16,8 +16,8 @@ export default function AiKeySettings() {
         <Settings size={16} />
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/15 p-4 backdrop-blur-[2px]" onClick={() => setOpen(false)}>
-          <div role="dialog" aria-label="Utvecklarinställningar / AI-nyckel" className="w-full max-w-md rounded-2xl border bg-card p-6 shadow-soft" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/15 p-4" onClick={() => setOpen(false)}>
+          <div role="dialog" aria-label="Utvecklarinställningar / AI-nyckel" className="w-full max-w-md rounded-2xl border bg-card p-6" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h2 className="text-lg">Utvecklarinställningar / AI-nyckel</h2>
               <button aria-label="Stäng" onClick={() => setOpen(false)} className="text-muted-foreground"><X size={18} /></button>

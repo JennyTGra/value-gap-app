@@ -49,8 +49,8 @@ export default function FocusSession({ task, projectTitle, scratch, setScratch, 
 
   return (
     <section className="animate-fade-up mx-auto max-w-2xl">
-      <p className="text-center text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">{projectTitle}</p>
-      <h1 className="mt-5 text-center text-3xl sm:text-4xl">{task.title}</h1>
+      <p className="text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre">{projectTitle}</p>
+      <h1 className="mt-5 text-center text-4xl leading-[1.1] md:text-[42px] lg:text-5xl">{task.title}</h1>
       <div className="mt-10 flex flex-col items-center gap-5">
         <span role="timer" aria-label="Återstående tid" className="text-center font-serif text-6xl font-light tabular-nums tracking-tight">{clock(left)}</span>
         {paused && <p role="status" className="-mt-2 text-sm text-muted-foreground">Pausat – tiden står still tills du återupptar.</p>}
@@ -62,7 +62,7 @@ export default function FocusSession({ task, projectTitle, scratch, setScratch, 
         </div>
       </div>
       {parking && (
-        <div role="region" aria-labelledby="park-title" className="animate-fade-up mt-8 rounded-2xl border bg-card p-6 shadow-soft sm:p-8">
+        <div role="region" aria-labelledby="park-title" className="animate-fade-up mt-8 rounded-2xl border bg-card p-6 sm:p-8">
           <h2 id="park-title" className="text-2xl">Var var du?</h2>
           <label htmlFor="park-note" className="mt-2 block text-sm text-muted-foreground">En snabb anteckning till nästa gång</label>
           <textarea id="park-note" autoFocus value={note} onChange={(e) => setNote(e.target.value)} rows={3} className="mt-3 w-full rounded-xl border bg-background p-4 text-sm leading-relaxed outline-hidden focus:ring-2 focus:ring-ring" />
@@ -79,7 +79,7 @@ export default function FocusSession({ task, projectTitle, scratch, setScratch, 
           <Button variant="outline" onClick={finish}>Klar med steget</Button>
         </div>
       </div>}
-      <div className="mt-12 overflow-hidden rounded-2xl border bg-card shadow-soft">
+      <div className="mt-12 overflow-hidden rounded-2xl border bg-card">
         <div className="flex items-center justify-between gap-2 border-b py-2 pl-6 pr-3 text-xs text-muted-foreground">
           <span className="flex items-center gap-2"><PencilLine size={13} /> Tankeskiss</span>
           <div className="flex items-center gap-2">{saved && <span role="status">Sparad i arkivet</span>}<Button variant="ghost" size="sm" disabled={!scratch.trim()} onClick={() => { onSave(); setSaved(true); }}><Save /> Spara</Button></div>

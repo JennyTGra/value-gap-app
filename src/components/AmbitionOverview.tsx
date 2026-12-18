@@ -5,8 +5,8 @@ import PhaseEditor, { cleanPhases, phaseLabel } from "@/components/PhaseEditor";
 import { addDays, currentPhaseIndex, todaysChoices, type AppData, type Project, type Phase } from "@/lib/valuegap";
 
 const ease = "cubic-bezier(0.16,1,0.3,1)";
-const label = "text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground";
-const panel = "rounded-2xl border bg-card p-5 shadow-soft sm:p-6";
+const label = "text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre";
+const panel = "rounded-xl border bg-card p-7";
 
 const pct = (ph: Phase) =>
   ph.tasks.length ? Math.round((ph.tasks.filter((t) => t.done).length / ph.tasks.length) * 100) : 0;
@@ -75,7 +75,7 @@ export default function AmbitionOverview(props: {
             <>
               <div className="flex items-start justify-between gap-6">
                 <div className="min-w-0">
-                  <h1 className="text-3xl sm:text-4xl">{p.title}</h1>
+                  <h1 className="text-4xl leading-[1.1] md:text-[42px] lg:text-5xl">{p.title}</h1>
                   <p className="mt-3 text-sm text-muted-foreground">
                     {p.deadline ? `Måldatum: ${new Date(p.deadline + "T12:00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" })}` : "Inget måldatum"}
                     <span className="mx-2 text-border">|</span>Aktiv fas: Fas {ai + 1}{p.phases[ai] ? ` (${phaseLabel(p.phases[ai])})` : ""}
@@ -101,13 +101,13 @@ export default function AmbitionOverview(props: {
           <section className="border-t pt-6">
             <h2 className={label}>Nästa steg</h2>
             <p className="mt-1 text-xs text-muted-foreground">Max 2 mikrosteg, under 5 min</p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid gap-5 sm:grid-cols-2">
               {steps.length === 0 && (
                 <p className="text-sm text-muted-foreground">{progress === 100 ? "Hela planen är genomförd." : "Inget mer för idag. Vila är också framsteg."}</p>
               )}
               {steps.map((t) => (
                 <div key={t.id} className={panel}>
-                  <p className="font-serif text-lg leading-snug tracking-tight">{t.title}</p>
+                  <p className="text-[19px] font-medium leading-[1.35]">{t.title}</p>
                   <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><Clock size={12} /> &lt; 5 min · Fas {p.phases.findIndex((ph) => ph.tasks.some((task) => task.id === t.id)) + 1}</p>
                 </div>
               ))}
@@ -115,7 +115,7 @@ export default function AmbitionOverview(props: {
           </section>
         </div>
 
-        {!editing && <section className="rounded-2xl border bg-card px-5 py-5 sm:px-6">
+        {!editing && <section className="rounded-xl border bg-card p-7">
           <h2 className={label}>Hela planen (4 faser)</h2>
           <p className="mt-1 text-xs text-muted-foreground">Öppna en fas för att se stegen. Välj Redigera högst upp för att ändra dem.</p>
           <div className="mt-3 divide-y">
@@ -126,7 +126,7 @@ export default function AmbitionOverview(props: {
                 <details key={ph.id} open={i === ai} className="py-3">
                   <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm">
                     <span className={`min-w-0 ${i === ai ? "font-medium" : ""}`}>{phaseName(ph, i)}</span>
-                    <span className={`shrink-0 rounded-full border px-3 py-1 text-xs tabular-nums ${i === ai ? "border-accent bg-accent/40" : "text-muted-foreground"}`}>{status} {v}%</span>
+                    <span className={`shrink-0 rounded-full border px-3 py-1 text-xs tabular-nums ${i === ai ? "border-ochre/40 text-foreground" : "text-muted-foreground"}`}>{status} {v}%</span>
                   </summary>
                   <ul className="mt-3 grid gap-2 pb-1 pl-1 text-sm text-muted-foreground sm:grid-cols-2">
                     {ph.tasks.map((t) => (
@@ -145,7 +145,7 @@ export default function AmbitionOverview(props: {
           </div>
         </section>}
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-5 md:grid-cols-2">
           <Notes data={data} project={p} onAdd={props.onAddNote} onRemove={props.onRemoveNote} />
           <HistoryCard data={data} today={today} taskNames={taskNames} ambitionId={p.id} />
         </div>
@@ -153,7 +153,7 @@ export default function AmbitionOverview(props: {
 
       {resolved && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-background px-6 py-10">
-          <div role="dialog" aria-modal="true" aria-label="Dagens sammanfattning" className="animate-fade-up mx-auto w-full max-w-lg rounded-2xl border bg-card p-8 shadow-soft sm:p-10">
+          <div role="dialog" aria-modal="true" aria-label="Dagens sammanfattning" className="animate-fade-up mx-auto w-full max-w-lg rounded-2xl border bg-card p-8 sm:p-10">
             <p className={label}>Loopen är stängd</p>
             <h2 className="mt-4 text-2xl sm:text-3xl">Bra jobbat för idag.</h2>
             <p className="mt-3 leading-relaxed text-muted-foreground">Du har flyttat din ambition framåt och kan stänga skärmen med gott samvete.</p>

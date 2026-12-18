@@ -27,14 +27,14 @@ function Grow(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
 export default function PhaseEditor({ phases, onChange, firstId }: { phases: Phase[]; onChange: (p: Phase[]) => void; firstId?: string | undefined }) {
   const patch = (id: string, fn: (ph: Phase) => Phase) => onChange(phases.map((ph) => (ph.id === id ? fn(ph) : ph)));
   return (
-    <ol className="grid gap-4 md:grid-cols-2">
+    <ol className="grid gap-5 md:grid-cols-2">
       {phases.map((ph, pi) => (
-        <li key={ph.id} className="min-w-0 rounded-2xl border bg-card p-6 shadow-soft sm:p-7">
+        <li key={ph.id} className="min-w-0 rounded-xl border bg-card p-7">
           <div className="flex items-center gap-3">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-champagne text-xs font-medium text-accent-foreground">{pi + 1}</span>
+            <span className="shrink-0 text-[11px] font-semibold tabular-nums tracking-[0.18em] text-ochre">{String(pi + 1).padStart(2, "0")}</span>
             <input value={phaseLabel(ph)} aria-label={`Namn på fas ${pi + 1}`} placeholder="Namn på fasen"
               onChange={(e) => patch(ph.id, (x) => ({ ...x, title: `Fas ${pi + 1} · ${e.target.value}` }))}
-              className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 font-serif text-xl tracking-tight outline-hidden hover:border-border focus:border-border focus:ring-2 focus:ring-ring" />
+              className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-[19px] font-medium leading-[1.35] outline-hidden hover:border-border focus:border-border focus:ring-2 focus:ring-ring" />
           </div>
           <ul className="mt-5 grid gap-2.5">
             {ph.tasks.map((t, ti) => (

@@ -10,7 +10,7 @@ import { hasStrategy, suggestRoutineSteps, uid, WEEKDAYS, type Area, type Routin
 const pill = (on: boolean) =>
   `rounded-full border px-4 py-2 text-sm transition ${on ? "border-primary bg-accent font-medium" : "bg-card hover:bg-secondary"}`;
 const field = "w-full rounded-xl border bg-background px-4 py-3 text-sm outline-hidden focus:ring-2 focus:ring-ring";
-const eyebrow = "text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground";
+const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre";
 export const frequencyLabel = (r: Routine) => (r.days.length ? [...r.days].sort().map((d) => WEEKDAYS[d]).join(", ") : "Varje dag");
 
 /** A small fold-out note on one routine step, for picking up where you left off. */
@@ -92,7 +92,7 @@ function Editor({ initial, areas, onAddArea, onSave, onCancel }: { initial: Rout
 
   return createPortal(
     <div className="fixed inset-0 z-[60] overflow-y-auto bg-background/95 px-4 py-6 sm:py-12">
-      <div role="dialog" aria-modal="true" aria-labelledby="routine-title" className="animate-fade-up mx-auto w-full max-w-2xl rounded-2xl border bg-card p-6 shadow-soft sm:p-10">
+      <div role="dialog" aria-modal="true" aria-labelledby="routine-title" className="animate-fade-up mx-auto w-full max-w-2xl rounded-2xl border bg-card p-6 sm:p-10">
         <p className={eyebrow}>Rutiner &amp; Närvaro</p>
         <h2 id="routine-title" className="mt-3 text-2xl sm:text-3xl">{initial ? "Redigera rutin" : "Ny rutin"}</h2>
 
@@ -158,7 +158,7 @@ export default function RoutinesPanel({ routines, areas, onAddArea, onSave, onRe
       {routines.map((r) => (
         <div key={r.id} className="min-w-0 rounded-2xl border bg-card p-5 text-sm sm:p-6">
           <div className="flex items-start justify-between gap-3">
-            <span className="min-w-0 font-serif text-base font-medium tracking-tight">{r.name}</span>
+            <span className="min-w-0 text-base font-medium">{r.name}</span>
             <span className="flex shrink-0 items-center gap-3 text-muted-foreground">
               <button aria-label={`Redigera ${r.name}`} className="hover:text-foreground" onClick={() => setEditing(r.id)}><Pencil size={13} /></button>
               <button aria-label={`Ta bort ${r.name}`} className="hover:text-foreground" onClick={() => onRemove(r.id)}><X size={14} /></button>

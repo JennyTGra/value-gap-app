@@ -6,7 +6,7 @@ import AreaPicker from "@/components/AreaPicker";
 import { draftGuardrailsWithAI, getOpenAIKey, proposeStrategyStepsWithAI } from "@/lib/openaiPlan";
 import { draftGuardrails, draftTrigger, suggestRoutineSteps, uid, WEEKDAYS, type Area, type Routine } from "@/lib/valuegap";
 
-const eyebrow = "text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground";
+const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre";
 const field = "w-full rounded-xl border bg-background px-4 py-3 text-sm outline-hidden focus:ring-2 focus:ring-ring";
 const pill = (on: boolean) =>
   `rounded-full border px-4 py-2 text-sm transition ${on ? "border-primary bg-accent font-medium" : "bg-card hover:bg-secondary"}`;
@@ -102,7 +102,7 @@ export default function StrategyIntake({ initial, areas, onAddArea, onSave, onCa
 
   return createPortal(
     <div className="fixed inset-0 z-[60] overflow-y-auto bg-background/95 px-4 py-6 sm:py-12">
-      <div role="dialog" aria-modal="true" aria-labelledby="strategy-title" className="animate-fade-up mx-auto w-full max-w-2xl rounded-2xl border bg-card p-6 shadow-soft sm:p-10">
+      <div role="dialog" aria-modal="true" aria-labelledby="strategy-title" className="animate-fade-up mx-auto w-full max-w-2xl rounded-2xl border bg-card p-6 sm:p-10">
         <p className={eyebrow}>Strategisk rutin · Steg {step + 1} av 4</p>
         <h2 id="strategy-title" className="mt-3 text-2xl sm:text-3xl">{STEPS[step]}</h2>
 

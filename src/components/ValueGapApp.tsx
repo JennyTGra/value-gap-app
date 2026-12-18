@@ -27,13 +27,13 @@ import {
   type Area, todayOptions, removeArea,
 } from "@/lib/valuegap";
 
-const card = "rounded-2xl border bg-card shadow-soft";
+const card = "rounded-xl border bg-card";
 const btnPrimary =
   "inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 min-h-11 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary-hover active:scale-[0.98] disabled:opacity-40";
 const btnGhost =
   "inline-flex items-center justify-center gap-2 rounded-full border bg-card px-6 min-h-11 py-2.5 text-sm font-medium text-foreground transition hover:bg-secondary active:scale-[0.98] disabled:opacity-40";
-const eyebrow = "text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground";
-const pageTitle = "text-3xl sm:text-4xl";
+const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre";
+const pageTitle = "text-4xl leading-[1.1] md:text-[42px] lg:text-5xl";
 const input = "w-full rounded-xl border bg-background px-4 py-3 text-sm outline-hidden focus:ring-2 focus:ring-ring";
 const fmtDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
 const isFinished = (p: Project) => currentPhaseIndex(p) >= p.phases.length;
@@ -143,7 +143,7 @@ export default function ValueGapApp() {
       <div className="grid min-h-screen place-items-center bg-graphite px-6 text-center text-background animate-fade-up">
         <div>
           <Moon className="mx-auto opacity-60" size={22} />
-          <h1 className="mt-6 text-3xl sm:text-4xl">Du kan stänga datorn nu.</h1>
+          <h1 className="mt-6 text-4xl leading-[1.1] md:text-[42px] lg:text-5xl">Du kan stänga datorn nu.</h1>
           <p className="mt-4 opacity-70">Allt är sparat lokalt. Vi ses nästa gång.</p>
           <button className="mt-12 text-sm underline underline-offset-4 opacity-60 hover:opacity-100" onClick={() => setClosed(false)}>Öppna igen</button>
         </div>
@@ -156,7 +156,7 @@ export default function ValueGapApp() {
       <header className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-5 sm:px-8 sm:pt-7">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-champagne text-accent-foreground"><Feather size={16} /></span>
-          <span className="truncate font-serif text-xl font-medium tracking-tight">Ypper</span>
+          <span className="truncate font-serif text-xl tracking-tight">Ypper</span>
         </div>
         <nav aria-label="Snabbåtkomst" className="order-3 -ml-3 flex w-full flex-wrap gap-1 md:order-none md:ml-0 md:w-auto">
           <Button variant="ghost" size="sm" disabled={!resume && !choices[0]} onClick={() => { const task = resume ?? choices[0]; if (task && project) { setSession(null); startTask(task.id, project.id); } }}><Play /> Mitt nästa steg</Button>
@@ -261,7 +261,7 @@ export default function ValueGapApp() {
         )}
       </main>
 
-      {loopClosed && <div className="fixed inset-0 z-50 grid place-items-center bg-background/95 p-6"><div role="dialog" aria-modal="true" aria-label="Loopen är stängd" className="animate-fade-up w-full max-w-lg rounded-2xl border bg-card p-8 shadow-soft sm:p-10"><p className={eyebrow}>Loopen är stängd</p><h2 className="mt-4 text-2xl sm:text-3xl">Bra jobbat idag!</h2><ul className="my-6 space-y-2.5">{data.historyLog.filter((e) => e.date === today && e.status === "COMPLETED" && e.ambitionId === completionProject?.id).map((e, i) => <li key={i} className="flex items-start gap-2.5"><Check size={16} className="mt-1 shrink-0 text-success-deep" /><span className="min-w-0">{e.taskName}</span></li>)}</ul><div className="flex flex-wrap gap-3"><Button variant="outline" onClick={() => { setLoopClosed(false); setOverviewId(completionProject?.id ?? null); }}>Tillbaka till översikten</Button><Button onClick={() => { setLoopClosed(false); go("GATEWAY"); setClosed(true); }}>Låt skärmen vila</Button></div></div></div>}
+      {loopClosed && <div className="fixed inset-0 z-50 grid place-items-center bg-background/95 p-6"><div role="dialog" aria-modal="true" aria-label="Loopen är stängd" className="animate-fade-up w-full max-w-lg rounded-2xl border bg-card p-8 sm:p-10"><p className={eyebrow}>Loopen är stängd</p><h2 className="mt-4 text-2xl sm:text-3xl">Bra jobbat idag!</h2><ul className="my-6 space-y-2.5">{data.historyLog.filter((e) => e.date === today && e.status === "COMPLETED" && e.ambitionId === completionProject?.id).map((e, i) => <li key={i} className="flex items-start gap-2.5"><Check size={16} className="mt-1 shrink-0 text-success-deep" /><span className="min-w-0">{e.taskName}</span></li>)}</ul><div className="flex flex-wrap gap-3"><Button variant="outline" onClick={() => { setLoopClosed(false); setOverviewId(completionProject?.id ?? null); }}>Tillbaka till översikten</Button><Button onClick={() => { setLoopClosed(false); go("GATEWAY"); setClosed(true); }}>Låt skärmen vila</Button></div></div></div>}
 
       {menuOpen && (
         <SideMenu
@@ -528,7 +528,7 @@ function Choice({ label, options, value, onChange }: { label: string; options: s
   return (
     <fieldset className="mt-10 first-of-type:mt-6">
       <legend className="text-lg font-medium">{label}</legend>
-      <div className={`mt-4 grid gap-2 ${options.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+      <div className={`mt-4 grid gap-2 ${"sm:grid-cols-2"}`}>
         {options.map((opt, i) => (
           <button key={opt} onClick={() => onChange(i)}
             className={`flex items-start gap-3 rounded-xl border px-4 py-3.5 text-left text-sm transition ${value === i ? "border-sand-deep bg-champagne/60" : "bg-background hover:bg-secondary"}`}>
@@ -620,7 +620,7 @@ function Completion({ data, today, project, onNext, onReflect, onClose }: { data
         </div>
       </div>
 
-      <div className="mt-16 grid gap-4 sm:grid-cols-3">
+      <div className="mt-16 grid gap-5 sm:grid-cols-3">
       <div className={`${card} p-6 sm:p-7`}>
         <p className={eyebrow}>Aktiverade planer</p>
         <p className="mt-4 font-serif text-5xl font-light tabular-nums tracking-tight">{started}</p>
@@ -726,7 +726,7 @@ function SideMenu(props: {
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-foreground/15 animate-fade-up" onMouseDown={(e) => { if (e.target === e.currentTarget) props.onClose(); }}>
-      <aside role="dialog" aria-label="Meny" className="flex h-full w-full max-w-md flex-col border-l bg-background shadow-soft">
+      <aside role="dialog" aria-label="Meny" className="flex h-full w-full max-w-md flex-col border-l bg-background">
         <div className="flex items-center justify-between border-b px-6 py-5">
           {tab ? (
             <button className="text-sm text-muted-foreground hover:text-foreground" onClick={() => setTab(null)}>← Meny</button>
@@ -872,7 +872,7 @@ function PanicModal({ projects, onPause, onContinue, onCancel }: {
 }) {
   const [choosing, setChoosing] = useState(false);
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/20 px-4 backdrop-blur-sm animate-fade-up" role="dialog" aria-modal="true" aria-labelledby="panic-title">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/20 px-4 animate-fade-up" role="dialog" aria-modal="true" aria-labelledby="panic-title">
       <div className={`${card} relative w-full max-w-md p-8 sm:p-9`}>
         <button aria-label="Stäng" className="absolute right-4 top-4 text-muted-foreground hover:text-foreground" onClick={onCancel}><X size={16} /></button>
         <ShieldCheck className="text-sand-deep" size={22} />
