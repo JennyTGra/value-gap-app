@@ -27,7 +27,7 @@ describe("valuegap", () => {
     expect(p.phases).toHaveLength(4);
     p.phases.slice(1).forEach((ph) => expect(ph.tasks.length).toBeGreaterThanOrEqual(2));
     p.phases.slice(1).forEach((ph) => expect(ph.tasks.length).toBeLessThanOrEqual(3));
-    expect(p.phases[0]!.tasks[0]!.title).toBe("Öppna utkastet och skriv en enda rå rubrik");
+    expect(p.phases[0]!.tasks[0]!.title).toBe("Open the draft and write a single rough heading");
   });
   it("morning offers max 2 micro-steps", () => {
     expect(todaysChoices(generatePlan("x", 0, 1, false), "2026-10-14")).toHaveLength(2);
@@ -97,7 +97,7 @@ describe("work sessions and routines", () => {
   it("a closed session is saved; with nothing checked it still counts as showing up", () => {
     const empty = closeSession(emptyData, { date: monday, title: "Boken", minutes: 25, items: [], ambitionId: "p1" });
     expect(empty.sessions[0]).toMatchObject({ date: monday, title: "Boken", minutes: 25, items: [] });
-    expect(empty.historyLog).toEqual([{ date: monday, status: "COMPLETED", taskName: "Dök upp i 25 min – Boken", ambitionId: "p1" }]);
+    expect(empty.historyLog).toEqual([{ date: monday, status: "COMPLETED", taskName: "Showed up for 25 min – Boken", ambitionId: "p1" }]);
     const full = closeSession(emptyData, { date: monday, title: "Boken", minutes: 15, items: ["Rubrik"] });
     expect(full.sessions).toHaveLength(1);
     expect(full.historyLog).toHaveLength(0);
@@ -149,9 +149,10 @@ describe("areas and today's 2-second choice", () => {
   const base = { ...emptyData, areas: [{ id: "a1", name: "Studier" }] };
 
   it("a card shows priority and days left, and never mentions a passed date", () => {
-    expect(projectMeta(proj("p", { priority: 8, deadline: "2026-12-19" }), today)).toBe("Prioritet 8/10 · 5 dagar kvar");
-    expect(projectMeta(proj("p", { priority: 8, deadline: "2026-12-01" }), today)).toBe("Prioritet 8/10");
+    expect(projectMeta(proj("p", { priority: 8, deadline: "2026-12-19" }), today)).toBe("Priority 8/10 · 5 days left");
+    expect(projectMeta(proj("p", { priority: 8, deadline: "2026-12-01" }), today)).toBe("Priority 8/10");
     expect(priorityOf(proj("p", { context: "Drivkraft: x · Prioritet: 7/10 · Fallgrop: y" }))).toBe(7);
+    expect(priorityOf(proj("p", { context: "Drive: x · Priority: 6/10 · Pitfall: y" }))).toBe(6);
   });
   it("shows at most four cards, highest priority first, then the nearest date", () => {
     const projects = [proj("low", { priority: 2 }), proj("far", { priority: 9, deadline: "2027-03-01" }), proj("near", { priority: 9, deadline: "2026-12-20" }), proj("mid", { priority: 5 }), proj("rest", { priority: 10, paused: true })];
@@ -159,7 +160,7 @@ describe("areas and today's 2-second choice", () => {
     expect(shown).toHaveLength(4);
     expect(shown.map((o) => o.title)).toEqual(["near", "far", "mid", "r"]);
     expect(more.map((o) => o.title)).toEqual(["low"]);
-    expect(shown[3]).toMatchObject({ kind: "routine", meta: "Rutin · Idag" });
+    expect(shown[3]).toMatchObject({ kind: "routine", meta: "Routine · Today" });
   });
   it("cards carry the area name, and a routine finished today is no longer offered", () => {
     const d = { ...base, projects: [proj("p", { areaId: "a1" })], routines: [rout("r", { areaId: "a1" })] };

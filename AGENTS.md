@@ -19,3 +19,4 @@
 - Edit phases and steps through the shared `PhaseEditor` in both the plan creator and the ambition overview; one editor keeps delete, add and growing text fields identical.
 - Rank and cap today's cards with `todayOptions` and keep area rules in valuegap helpers, with areas stored as a meta row and `areaId` on projects and routines; the daily view stays a pure render of tested rules.
 - Keep link rules (what counts as a link, its default name, which links open at start) in valuegap helpers and the browser opening in `src/lib/links.ts`, shown and edited through `LinksEditor`/`LinkBar`; opening must run inside the click handler or browsers hold it back.
+- Write every user-facing text in English through `tr()` from `src/lib/i18n.ts` and add its Swedish line to `src/lib/sv.ts`; call `tr()` at render or call time, never at module scope, because the language can change while the app runs, and `i18n.test.ts` fails on a text without Swedish.

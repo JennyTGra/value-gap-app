@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 export type Task = { id: string; title: string; minutes: number; done?: boolean; doneAt?: string; deferUntil?: string; started?: boolean; resumeNote?: string };
 export type Phase = { id: string; title: string; tasks: Task[] };
 
@@ -78,55 +80,55 @@ export const emptyData: AppData = {
 };
 
 export const QUESTIONS = {
-  start: ["Börjar helt från noll / Omstart", "Mitt i – har redan påbörjat", "Nära mållinjen"],
-  horizon: ["Snabb sprint (< 4 veckor)", "Fokuserad period (1–3 månader)", "Utan fast deadline (öppet flöde)"],
-  modular: ["Modulära, självständiga delar", "Sekventiell kedja"],
-  deadline: ["Ja – välj datum", "Nej"],
-  budget: ["Under 2 timmar/vecka", "2–5 timmar/vecka", "5–10 timmar/vecka", "En stund varje dag"],
+  start: ["Starting from scratch / restart", "In the middle – already started", "Near the finish line"],
+  horizon: ["Quick sprint (< 4 weeks)", "Focused period (1–3 months)", "No fixed deadline (open flow)"],
+  modular: ["Modular, self-contained parts", "Sequential chain"],
+  deadline: ["Yes – choose a date", "No"],
+  budget: ["Under 2 hours/week", "2–5 hours/week", "5–10 hours/week", "A while every day"],
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 9);
 
 const PLANS: { title: string; tasks: string[] }[][] = [
   [
-    { title: "Klarhet", tasks: ["Skriv en mening om varför detta betyder något", "Lista tre saker som måste finnas med", "Stryk en sak du medvetet väljer bort"] },
-    { title: "Skiss", tasks: ["Rita en grov skiss på ett papper", "Samla lösa anteckningar på ett ställe", "Skriv rubriken på första delen"] },
-    { title: "Bygga", tasks: ["Gör den minsta fungerande biten", "Koppla ihop två delar", "Prova flödet själv en gång"] },
-    { title: "Släppa", tasks: ["Skriv tre ärliga meningar om vad det är", "Visa det för en person", "Notera en sak du lärde dig"] },
+    { title: "Clarity", tasks: ["Write one sentence about why this matters", "List three things that must be included", "Cross out one thing you deliberately leave out"] },
+    { title: "Sketch", tasks: ["Draw a rough sketch on paper", "Gather loose notes in one place", "Write the heading of the first part"] },
+    { title: "Build", tasks: ["Make the smallest working piece", "Connect two parts", "Try the flow yourself once"] },
+    { title: "Release", tasks: ["Write three honest sentences about what it is", "Show it to one person", "Note one thing you learned"] },
   ],
   [
-    { title: "Överblick", tasks: ["Öppna det du har och läs igenom i lugn takt", "Markera det som redan fungerar", "Skriv ner nästa naturliga steg"] },
-    { title: "Fördjupa", tasks: ["Arbeta vidare på den svagaste delen", "Ta bort en sak som inte behövs", "Be om en kort reaktion från någon"] },
-    { title: "Färdigställa", tasks: ["Putsa en sektion", "Rätta det som skaver mest", "Läs igenom helheten en gång"] },
-    { title: "Släppa", tasks: ["Välj en kanal att dela i", "Publicera — bra nog är bra nog", "Skriv en tacksam rad till dig själv"] },
+    { title: "Overview", tasks: ["Open what you have and read through it at a calm pace", "Mark what already works", "Write down the next natural step"] },
+    { title: "Deepen", tasks: ["Keep working on the weakest part", "Remove one thing that isn't needed", "Ask someone for a short reaction"] },
+    { title: "Finish", tasks: ["Polish one section", "Fix what chafes the most", "Read through the whole thing once"] },
+    { title: "Release", tasks: ["Choose a channel to share in", "Publish — good enough is good enough", "Write a grateful line to yourself"] },
   ],
   [
-    { title: "Inventera", tasks: ["Lista det som återstår", "Stryk det som inte är nödvändigt", "Välj den viktigaste kvarvarande biten"] },
-    { title: "Slutputs", tasks: ["Gör den sista justeringen", "Kontrollera en detalj", "Läs igenom med nya ögon"] },
-    { title: "Lansera", tasks: ["Förbered en kort presentation", "Dela med en första mottagare", "Publicera"] },
-    { title: "Vila & reflektera", tasks: ["Skriv vad som gick bra", "Notera en lärdom", "Ta en medveten paus"] },
+    { title: "Take stock", tasks: ["List what remains", "Cross out what isn't necessary", "Choose the most important remaining piece"] },
+    { title: "Final polish", tasks: ["Make the last adjustment", "Check one detail", "Read through with fresh eyes"] },
+    { title: "Launch", tasks: ["Prepare a short presentation", "Share with a first recipient", "Publish"] },
+    { title: "Rest & reflect", tasks: ["Write what went well", "Note one lesson", "Take a deliberate break"] },
   ],
 ];
 
 export const FIRST_STEPS = [
-  "Öppna utkastet och skriv en enda rå rubrik",
-  "Öppna filen och läs bara första stycket",
-  "Skriv ner det enda som återstår, i en mening",
+  "Open the draft and write a single rough heading",
+  "Open the file and read just the first paragraph",
+  "Write down the one thing that remains, in one sentence",
 ];
 
 export function titleFromDump(dump: string) {
   const first = dump.trim().split(/[\n.!?]/)[0]?.trim() ?? "";
-  return first.length > 70 ? first.slice(0, 67).trimEnd() + "…" : first || "Mitt projekt";
+  return first.length > 70 ? first.slice(0, 67).trimEnd() + "…" : first || tr("My project");
 }
 
 export function generatePlan(dump: string, start: number, horizon: number, modular: boolean): Project {
    const tpl = PLANS[start] ?? PLANS[0] ?? [];
   const perPhase = horizon === 0 ? 2 : 3;
   const phases: Phase[] = tpl.map((p, pi) => {
-    let titles = p.tasks.slice(0, perPhase);
-    if (modular && pi === 2) titles = titles.map((t, i) => (i === 0 ? "Välj en självständig del: " + t.toLowerCase() : t));
-    if (pi === 0) titles = [FIRST_STEPS[start] ?? FIRST_STEPS[0] ?? "Skriv en rubrik", ...titles].slice(0, perPhase + 1);
-    return { id: uid(), title: `Fas ${pi + 1} · ${p.title}`, tasks: titles.map((t) => ({ id: uid(), title: t, minutes: 5 })) };
+    let titles = p.tasks.slice(0, perPhase).map((x) => tr(x));
+    if (modular && pi === 2) titles = titles.map((title, i) => (i === 0 ? tr("Choose a self-contained part: ") + title.toLowerCase() : title));
+    if (pi === 0) titles = [tr(FIRST_STEPS[start] ?? FIRST_STEPS[0] ?? "Write a heading"), ...titles].slice(0, perPhase + 1);
+    return { id: uid(), title: `Phase ${pi + 1} · ${tr(p.title)}`, tasks: titles.map((title) => ({ id: uid(), title, minutes: 5 })) };
   });
   return {
     id: uid(), title: titleFromDump(dump), dump, start, horizon, modular, phases, paused: false,
@@ -174,7 +176,7 @@ export function openCount(projects: Project[]) {
   }, 0);
 }
 
-/** Panikspärren: trigger before a new ambition when ≥2 active projects or >4 open steps. */
+/** The panic guard: trigger before a new ambition when ≥2 active projects or >4 open steps. */
 export function shouldTriggerPanic(projects: Project[]) {
   const active = projects.filter((p) => !p.paused && currentPhaseIndex(p) < p.phases.length);
   return active.length >= 2 || openCount(active) > 4;
@@ -212,7 +214,7 @@ export function closeDays(log: LogEntry[], lastOpen: string | null, today: strin
 }
 
 /* ---------------- Work sessions & routines ---------------- */
-export const WEEKDAYS = ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"];
+export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const SESSION_LENGTHS = [15, 25, 45];
 const ROUTINE_TRACK_PREFIX = "routine:";
 export const routineTrackId = (routineId: string) => ROUTINE_TRACK_PREFIX + routineId;
@@ -287,12 +289,12 @@ export function toggleRoutineStep(d: AppData, stepId: string, title: string, tod
 }
 
 export function showedUpLine(title: string) {
-  return `Du dök upp och gav tid till ${title}`;
+  return tr("You showed up and gave time to {title}", { title });
 }
 
 /** The work-log line for a session without check-offs: it always carries the time spent. */
 export function showedUpLog(title: string, minutes: number) {
-  return `Dök upp i ${minutes} min – ${title}`;
+  return tr("Showed up for {minutes} min – {title}", { minutes, title });
 }
 
 /** Swap two steps' places, so the order chosen in today's view is kept. */
@@ -317,31 +319,31 @@ export function closeSession(d: AppData, s: Omit<SessionLog, "id">): AppData {
 /** Local fallback when no AI key is saved: 3–4 steps fitted to the routine name, with no time limit. */
 export function suggestRoutineSteps(name: string): string[] {
   const n = name.toLowerCase();
-  if (/social|linkedin|instagram|inlägg|tiktok|facebook|twitter|nyhetsbrev|dela|posta|publicer/.test(n)) return [
-    "Öppna anteckningar och välj en tanke från veckan",
-    "Skriv ett utkast utan att redigera",
-    "Publicera eller lägg i kö och stäng fliken",
+  if (/social|linkedin|instagram|inlägg|tiktok|facebook|twitter|nyhetsbrev|dela|posta|publicer|newsletter|post|share|publish/.test(n)) return [
+    tr("Open your notes and choose one thought from the week"),
+    tr("Write a draft without editing"),
+    tr("Publish or queue it and close the tab"),
   ];
-  if (/trän|rörelse|promenad|yoga|stretch|spring|gym/.test(n)) return [
-    "Ta på dig skorna eller rulla ut mattan",
-    "Rör dig i lugn takt, utan krav på prestation",
-    "Drick ett glas vatten och notera hur kroppen känns",
+  if (/trän|rörelse|promenad|yoga|stretch|spring|gym|train|workout|exercise|movement|walk|run/.test(n)) return [
+    tr("Put on your shoes or roll out the mat"),
+    tr("Move at a calm pace, with no demand to perform"),
+    tr("Drink a glass of water and notice how your body feels"),
   ];
-  if (/skriv|blogg|text|dagbok|journal/.test(n)) return [
-    "Öppna dokumentet och läs den sista meningen",
-    "Skriv vidare utan att stryka något",
-    "Notera var du fortsätter nästa gång och stäng",
+  if (/skriv|blogg|text|dagbok|journal|writ|blog|diary/.test(n)) return [
+    tr("Open the document and read the last sentence"),
+    tr("Keep writing without deleting anything"),
+    tr("Note where you will continue next time and close"),
   ];
-  if (/läs|plugg|stud|lär/.test(n)) return [
-    "Lägg fram materialet och välj ett avsnitt",
-    "Läs avsnittet i lugn takt",
-    "Skriv en mening om det viktigaste du tog med dig",
+  if (/läs|plugg|stud|lär|read|learn/.test(n)) return [
+    tr("Lay out the material and choose one section"),
+    tr("Read the section at a calm pace"),
+    tr("Write one sentence about the most important thing you took away"),
   ];
-  const label = name.trim() || "rutinen";
+  const label = name.trim() || tr("the routine");
   return [
-    `Öppna det du behöver för "${label}"`,
-    "Gör det i din egen takt, utan att putsa",
-    "Skriv en rad om hur det gick och stäng",
+    tr('Open what you need for "{label}"', { label }),
+    tr("Do it at your own pace, without polishing"),
+    tr("Write a line about how it went and close"),
   ];
 }
 
@@ -351,7 +353,7 @@ const isActive = (p: Project) => !p.paused && currentPhaseIndex(p) < p.phases.le
 /** The 1–10 priority from the intake; older projects only carry it inside their context line. */
 export function priorityOf(p: Project): number | null {
   if (typeof p.priority === "number") return p.priority;
-  const m = /Prioritet:\s*(\d+)\s*\/\s*10/.exec(p.context ?? "");
+  const m = /(?:Prioritet|Priority):\s*(\d+)\s*\/\s*10/.exec(p.context ?? "");
   return m?.[1] ? Number(m[1]) : null;
 }
 
@@ -365,8 +367,8 @@ export function daysLeft(deadline: string | null | undefined, today: string): nu
 export function projectMeta(p: Project, today: string): string {
   const priority = priorityOf(p);
   const left = daysLeft(p.deadline, today);
-  const parts = [priority !== null ? `Prioritet ${priority}/10` : `Fas ${Math.min(currentPhaseIndex(p) + 1, p.phases.length)} av ${p.phases.length}`];
-  if (left !== null && left >= 0) parts.push(left === 0 ? "Måldatum idag" : left === 1 ? "1 dag kvar" : `${left} dagar kvar`);
+  const parts = [priority !== null ? tr("Priority {n}/10", { n: priority }) : tr("Phase {n} of {total}", { n: Math.min(currentPhaseIndex(p) + 1, p.phases.length), total: p.phases.length })];
+  if (left !== null && left >= 0) parts.push(left === 0 ? tr("Target date today") : left === 1 ? tr("1 day left") : tr("{n} days left", { n: left }));
   return parts.join(" · ");
 }
 
@@ -386,7 +388,7 @@ export function todayOptions(d: Pick<AppData, "projects" | "routines" | "routine
     .sort((a, b) => b.priority - a.priority || a.left - b.left || a.i - b.i)
     .map(({ p }): TodayOption => ({ id: p.id, kind: "project", title: p.title, area: area(p.areaId), meta: projectMeta(p, today) }));
   const routines = routinesDue(d.routines, today).filter((r) => r.steps.some((s) => !done.includes(s.id)))
-    .map((r): TodayOption => ({ id: routineTrackId(r.id), kind: "routine", title: r.name, area: area(r.areaId), meta: "Rutin · Idag" }));
+    .map((r): TodayOption => ({ id: routineTrackId(r.id), kind: "routine", title: r.name, area: area(r.areaId), meta: tr("Routine · Today") }));
   const routineSlots = Math.min(routines.length, Math.max(TODAY_LIMIT - projects.length, 2));
   const projectSlots = Math.min(projects.length, TODAY_LIMIT - routineSlots);
   return {
@@ -424,12 +426,12 @@ export const hasStrategy = (r: Routine) => !!(r.principles?.length || r.noGos?.l
 /** Built-in drafts for the strategic intake when no AI key is saved. They are starting points to rewrite. */
 export function draftGuardrails(): { principles: string[]; noGos: string[] } {
   return {
-    principles: ["Dyk upp på de valda dagarna, även när passet blir kort", "Gör först det som för arbetet framåt", "Bra nog och delat går före perfekt och osynligt"],
-    noGos: ["Inget putsande på detaljer innan kärnan är klar", "Inga nya sidospår mitt i ett pass – de skrivs ner i idéarkivet"],
+    principles: [tr("Show up on the chosen days, even when the session is short"), tr("First do what moves the work forward"), tr("Good enough and shared beats perfect and unseen")],
+    noGos: [tr("No polishing of details before the core is done"), tr("No new side tracks in the middle of a session – they go into the idea archive")],
   };
 }
 export function draftTrigger(firstStep: string) {
-  return firstStep.trim() ? `Om jag öppnar datorn på en av mina dagar, så börjar jag med: ${firstStep.trim()}` : "Om jag öppnar datorn på en av mina dagar, så börjar jag med första steget i rutinen";
+  return firstStep.trim() ? tr("If I open my computer on one of my days, then I start with: {step}", { step: firstStep.trim() }) : tr("If I open my computer on one of my days, then I start with the first step of the routine");
 }
 
 /* ---------- Work tools: the apps and pages a project or routine uses ---------- */
@@ -456,12 +458,12 @@ export function normalizeLink(raw: string): string | null {
 /** A calm default name for a link: the tool when we know it, otherwise the site. */
 export function linkLabel(url: string): string {
   const s = schemeOf(url);
-  if (!s) return "Länk";
+  if (!s) return tr("Link");
   if (s !== "http" && s !== "https") return s.charAt(0).toUpperCase() + s.slice(1);
   try {
     const host = new URL(url).hostname.replace(/^www\./, "");
     return KNOWN_SITES.find(([re]) => re.test(host))?.[1] ?? host;
-  } catch { return "Länk"; }
+  } catch { return tr("Link"); }
 }
 
 /** Keep only links that can be opened, each with a name. */

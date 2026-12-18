@@ -1,3 +1,5 @@
+import { locale, tr } from "./i18n";
+
 /** Test notes the user writes while trying the app. Kept only in this browser. */
 export const FEEDBACK_STORAGE = "user_feedback_notes";
 
@@ -25,10 +27,10 @@ export function addFeedback(notes: FeedbackNote[], text: string, view: string, a
 export const removeFeedback = (notes: FeedbackNote[], id: string): FeedbackNote[] => notes.filter((n) => n.id !== id);
 
 export const feedbackWhen = (at: string) =>
-  new Date(at).toLocaleString("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(at).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** Markdown list, oldest first, ready to paste into the chat. */
 export function feedbackMarkdown(notes: FeedbackNote[]): string {
   const rows = [...notes].reverse().map((n) => `- **${feedbackWhen(n.at)} · ${n.view}:** ${n.text.replace(/\s*\n\s*/g, " ")}`);
-  return `## Feedback från testning av Ypper\n\n${rows.join("\n")}\n`;
+  return `## ${tr("Feedback from testing Ypper")}\n\n${rows.join("\n")}\n`;
 }

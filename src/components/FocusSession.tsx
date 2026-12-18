@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { Check, Pause, PencilLine, Play, Save, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -54,43 +55,43 @@ export default function FocusSession({ task, projectTitle, links, heldLinks = 0,
       <h1 className="mt-5 text-center text-4xl leading-[1.1] md:text-[42px] lg:text-5xl">{task.title}</h1>
       <LinkBar links={links} held={heldLinks} center className="mt-6" />
       <div className="mt-10 flex flex-col items-center gap-5">
-        <span role="timer" aria-label="Återstående tid" className="text-center font-serif text-6xl font-light tabular-nums tracking-tight">{clock(left)}</span>
-        {paused && <p role="status" className="-mt-2 text-sm text-muted-foreground">Pausat – tiden står still tills du återupptar.</p>}
-        <div className="flex flex-wrap items-center justify-center gap-1" aria-label="Passlängd">
-          {[5, 15, 25, 45].map((m) => <Button key={m} variant={length === m ? "secondary" : "ghost"} size="sm" aria-pressed={length === m} onClick={() => restart(m)}>{m} min</Button>)}
+        <span role="timer" aria-label={tr("Time remaining")} className="text-center font-serif text-6xl font-light tabular-nums tracking-tight">{clock(left)}</span>
+        {paused && <p role="status" className="-mt-2 text-sm text-muted-foreground">{tr("Paused – time stands still until you resume.")}</p>}
+        <div className="flex flex-wrap items-center justify-center gap-1" aria-label={tr("Session length")}>
+          {[5, 15, 25, 45].map((m) => <Button key={m} variant={length === m ? "secondary" : "ghost"} size="sm" aria-pressed={length === m} onClick={() => restart(m)}>{m} {tr("min")}</Button>)}
           <span className="mx-2 hidden h-5 w-px bg-border sm:block" />
-          {left > 0 && <Button variant="outline" size="sm" onClick={togglePause}>{paused ? <><Play /> Återuppta</> : <><Pause /> Pausa tiden</>}</Button>}
-          <Button variant="outline" size="sm" aria-expanded={parking} onClick={() => setParking(!parking)}><StickyNote /> Parkera</Button>
+          {left > 0 && <Button variant="outline" size="sm" onClick={togglePause}>{paused ? <><Play /> {tr("Resume")}</> : <><Pause /> {tr("Pause the timer")}</>}</Button>}
+          <Button variant="outline" size="sm" aria-expanded={parking} onClick={() => setParking(!parking)}><StickyNote /> {tr("Park")}</Button>
         </div>
       </div>
       {parking && (
         <div role="region" aria-labelledby="park-title" className="animate-fade-up mt-8 rounded-2xl border bg-card p-6 sm:p-8">
-          <h2 id="park-title" className="text-2xl">Var var du?</h2>
-          <label htmlFor="park-note" className="mt-2 block text-sm text-muted-foreground">En snabb anteckning till nästa gång</label>
+          <h2 id="park-title" className="text-2xl">{tr("Where were you?")}</h2>
+          <label htmlFor="park-note" className="mt-2 block text-sm text-muted-foreground">{tr("A quick note for next time")}</label>
           <textarea id="park-note" autoFocus value={note} onChange={(e) => setNote(e.target.value)} rows={3} className="mt-3 w-full rounded-xl border bg-background p-4 text-sm leading-relaxed outline-hidden focus:ring-2 focus:ring-ring" />
           <div className="mt-5 flex flex-wrap justify-end gap-2">
-            <Button variant="ghost" onClick={() => setParking(false)}>Avbryt</Button>
-            <Button onClick={() => { clearStored(FOCUS_TIMER_KEY); onPark(note); }}>Spara som påbörjat</Button>
+            <Button variant="ghost" onClick={() => setParking(false)}>{tr("Cancel")}</Button>
+            <Button onClick={() => { clearStored(FOCUS_TIMER_KEY); onPark(note); }}>{tr("Save as started")}</Button>
           </div>
         </div>
       )}
       {left === 0 && <div role="status" className="mt-10 rounded-2xl border bg-success-soft px-6 py-7 text-center">
-        <p className="mb-4 font-medium">Fokuspasset är slut. Vad känns rätt nu?</p>
+        <p className="mb-4 font-medium">{tr("The focus session is over. What feels right now?")}</p>
         <div className="flex flex-wrap justify-center gap-3">
-          <Button onClick={() => restart(length)}>Jag är i flow – fortsätt fokuspass</Button>
-          <Button variant="outline" onClick={finish}>Klar med steget</Button>
+          <Button onClick={() => restart(length)}>{tr("I'm in flow – continue the focus session")}</Button>
+          <Button variant="outline" onClick={finish}>{tr("Done with the step")}</Button>
         </div>
       </div>}
       <div className="mt-12 overflow-hidden rounded-2xl border bg-card">
         <div className="flex items-center justify-between gap-2 border-b py-2 pl-6 pr-3 text-xs text-muted-foreground">
-          <span className="flex items-center gap-2"><PencilLine size={13} /> Tankeskiss</span>
-          <div className="flex items-center gap-2">{saved && <span role="status">Sparad i arkivet</span>}<Button variant="ghost" size="sm" disabled={!scratch.trim()} onClick={() => { onSave(); setSaved(true); }}><Save /> Spara</Button></div>
+          <span className="flex items-center gap-2"><PencilLine size={13} /> {tr("Scratchpad")}</span>
+          <div className="flex items-center gap-2">{saved && <span role="status">{tr("Saved to the archive")}</span>}<Button variant="ghost" size="sm" disabled={!scratch.trim()} onClick={() => { onSave(); setSaved(true); }}><Save /> {tr("Save")}</Button></div>
         </div>
-        <textarea aria-label="Tankeskiss" value={scratch} onChange={(e) => setScratch(e.target.value)} rows={6} placeholder="Fånga en tanke…" className="block w-full resize-none bg-transparent px-6 py-5 text-sm leading-relaxed outline-hidden" />
+        <textarea aria-label={tr("Scratchpad")} value={scratch} onChange={(e) => setScratch(e.target.value)} rows={6} placeholder={tr("Capture a thought…")} className="block w-full resize-none bg-transparent px-6 py-5 text-sm leading-relaxed outline-hidden" />
       </div>
       <div className="mt-10 flex flex-wrap justify-center gap-3">
-        <Button variant="outline" size="lg" className="h-11 px-6 text-sm" onClick={onBack}>Tillbaka</Button>
-        {left > 0 && <Button size="lg" className="h-11 px-6 text-sm" onClick={finish}><Check /> Slutför steget</Button>}
+        <Button variant="outline" size="lg" className="h-11 px-6 text-sm" onClick={onBack}>{tr("Back")}</Button>
+        {left > 0 && <Button size="lg" className="h-11 px-6 text-sm" onClick={finish}><Check /> {tr("Complete the step")}</Button>}
       </div>
     </section>
   );

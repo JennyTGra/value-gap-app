@@ -18,7 +18,7 @@ describe("feedback notes", () => {
   it("copies every thought as a markdown list, oldest first, with the view named", () => {
     const notes = addFeedback(addFeedback([], "Ett", "Dagens vy", "2026-12-14T08:00:00", "a"), "Två\nrader", "Avslut", "2026-12-14T09:00:00", "b");
     const lines = feedbackMarkdown(notes).trim().split("\n");
-    expect(lines[0]).toBe("## Feedback från testning av Ypper");
+    expect(lines[0]).toBe("## Feedback from testing Ypper");
     expect(lines.slice(2)).toHaveLength(2);
     expect(lines[2]).toMatch(/^- \*\*.* · Dagens vy:\*\* Ett$/);
     expect(lines[3]).toMatch(/· Avslut:\*\* Två rader$/);

@@ -1,3 +1,4 @@
+import { getLang, tr } from "@/lib/i18n";
 import { type Phase, uid } from "@/lib/valuegap";
 
 export const OPENAI_KEY_STORAGE = "user_openai_api_key";
@@ -6,7 +7,7 @@ export const getOpenAIKey = () => (typeof window === "undefined" ? "" : localSto
 export const setOpenAIKey = (k: string) => localStorage.setItem(OPENAI_KEY_STORAGE, k.trim());
 export const clearOpenAIKey = () => localStorage.removeItem(OPENAI_KEY_STORAGE);
 
-export const SYSTEM_PROMPT = `Du är ett kognitivt avlastande operativsystem. Din uppgift är att ta användarens råa hjärndump och strukturera den i en realistisk, skamfri 4-fasplan. Regler: 1. Skapa exakt 4 kronologiska faser. 2. Varje fas SKA innehålla fler än 2 och mindre än 8 steg (dvs 3–7 steg per fas). 3. Det allra första steget i Fas 1 MÅSTE vara ett superlätt mikrosteg under 5 minuter för att sänka starttröskeln när man öppnar datorn (t.ex. 'Skapa ett tomt dokument och döp det', 'Skriv ner en enda rubrik'). Övriga steg får ta längre tid men ska vara konkreta och avgränsade. 4. Skriv raka, konkreta och tydliga handlingar. 5. Tonen ska vara lugn, saklig och neutral – inga hurtiga hejarop eller krav på perfektion. 6. Anpassa stegen efter användarens livsområde om det anges: 'jobb' = professionella gränser, låg kognitiv risk, snabba utkast; 'eget företag' = hög hävstång, leverera värde, undvik administrativt pusslande; 'sidoprojekt' = mikroframsteg, energibevarande, momentum före perfektion; 'studier' = övervinna skrivpanik, undvik forskningskaniner, börja med en-meningsutkast; 'gemenskap' = koordinering och lågstress-genomförande; 'annat' = anpassa terminologi och steg efter den egna beskrivningen. 7. Formulera gärna det första mikrosteget som en implementationsintention ('Om du öppnar [verktyg], då [gör pytteliten handling]') när det passar. 8. Svara ENBART med giltig JSON.
+export const SYSTEM_PROMPT = `You are a cognitively unloading operating system. Your task is to take the user's raw brain dump and structure it into a realistic, shame-free 4-phase plan. Rules: 1. Create exactly 4 chronological phases. 2. Each phase MUST contain more than 2 and fewer than 8 steps (that is, 3–7 steps per phase). 3. The very first step in phase 1 MUST be a super easy micro-step under 5 minutes that lowers the threshold when opening the computer (e.g. 'Create an empty document and name it', 'Write down a single heading'). Other steps may take longer but must be concrete and delimited. 4. Write direct, concrete and clear actions. 5. The tone is calm, factual and neutral – no cheerleading and no demands for perfection. 6. Adapt the steps to the user's area of life when it is given: 'work' = professional boundaries, low cognitive risk, quick drafts; 'own business' = high leverage, deliver value, avoid administrative fiddling; 'side project' = micro-progress, preserving energy, momentum before perfection; 'studies' = overcoming writing panic, avoiding research rabbit holes, starting with one-sentence drafts; 'community' = coordination and low-stress execution; 'other' = adapt terminology and steps to the user's own description. 7. Where it fits, phrase the first micro-step as an implementation intention ('If you open [tool], then [do a tiny action]'). 8. Reply ONLY with valid JSON.
 Format: {"title": string, "phases": [{"title": string, "steps": [{"title": string, "minutes": number}]}]}`;
 
 export class PlanError extends Error {
@@ -16,9 +17,9 @@ export class PlanError extends Error {
 /** Parses the model's JSON into exactly 4 phases. Throws PlanError on bad shape. */
 export function parsePlanJson(raw: string): { title?: string | undefined; phases: Phase[] } {
   let j: unknown;
-  try { j = JSON.parse(raw); } catch { throw new PlanError("bad_response", "Svaret var inte giltig JSON."); }
+  try { j = JSON.parse(raw); } catch { throw new PlanError("bad_response", tr("The response was not valid JSON.")); }
   const o = j as { title?: unknown; phases?: unknown };
-  if (!Array.isArray(o.phases) || o.phases.length < 4) throw new PlanError("bad_response", "Svaret saknade fyra faser.");
+  if (!Array.isArray(o.phases) || o.phases.length < 4) throw new PlanError("bad_response", tr("The response was missing four phases."));
   const phases: Phase[] = o.phases.slice(0, 4).map((p: any, i: number) => {
     const steps = Array.isArray(p?.steps) ? p.steps : Array.isArray(p?.tasks) ? p.tasks : [];
     const tasks = steps
@@ -26,9 +27,9 @@ export function parsePlanJson(raw: string): { title?: string | undefined; phases
       .filter((s: any) => s && typeof s.title === "string" && s.title.trim())
       .slice(0, 7)
       .map((s: any) => ({ id: uid(), title: String(s.title).trim(), minutes: Number(s.minutes) > 0 ? Math.round(Number(s.minutes)) : 5 }));
-    return { id: uid(), title: `Fas ${i + 1} · ${String(p?.title ?? "").replace(/^Fas\s*\d+\s*[:·-]?\s*/i, "") || "Fas"}`, tasks };
+    return { id: uid(), title: `Phase ${i + 1} · ${String(p?.title ?? "").replace(/^(?:Fas|Phase)\s*\d+\s*[:·-]?\s*/i, "") || tr("Phase")}`, tasks };
   });
-  if (phases.some((p) => p.tasks.length === 0)) throw new PlanError("bad_response", "En fas saknade steg.");
+  if (phases.some((p) => p.tasks.length === 0)) throw new PlanError("bad_response", tr("A phase was missing steps."));
   const first = phases[0]!.tasks[0]!;
   first.minutes = Math.min(first.minutes, 5);
   return { title: typeof o.title === "string" ? o.title : undefined, phases };
@@ -36,7 +37,7 @@ export function parsePlanJson(raw: string): { title?: string | undefined; phases
 
 async function chat(system: string, userText: string): Promise<string> {
   const key = getOpenAIKey();
-  if (!key) throw new PlanError("missing_key", "Ingen API-nyckel är sparad.");
+  if (!key) throw new PlanError("missing_key", tr("No API key is saved."));
   let res: Response;
   try {
     res = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -44,12 +45,12 @@ async function chat(system: string, userText: string): Promise<string> {
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
       body: JSON.stringify({
         model: "gpt-4o-mini", temperature: 0.4, response_format: { type: "json_object" },
-        messages: [{ role: "system", content: system }, { role: "user", content: userText }],
+        messages: [{ role: "system", content: `${system}\n${getLang() === "sv" ? "Write every text value in calm, plain Swedish." : "Write every text value in calm, plain English."}` }, { role: "user", content: userText }],
       }),
     });
-  } catch { throw new PlanError("network", "Kunde inte nå OpenAI. Kontrollera internetanslutningen."); }
-  if (res.status === 401) throw new PlanError("invalid_key", "API-nyckeln är ogiltig.");
-  if (!res.ok) throw new PlanError("network", `OpenAI svarade med fel (${res.status}).`);
+  } catch { throw new PlanError("network", tr("Couldn't reach OpenAI. Check your internet connection.")); }
+  if (res.status === 401) throw new PlanError("invalid_key", tr("The API key is invalid."));
+  if (!res.ok) throw new PlanError("network", tr("OpenAI responded with an error ({status}).", { status: res.status }));
   const body = await res.json();
   return body?.choices?.[0]?.message?.content ?? "";
 }
@@ -58,14 +59,14 @@ export async function generatePlanWithOpenAI(userText: string): Promise<{ title?
   return parsePlanJson(await chat(SYSTEM_PROMPT, userText));
 }
 
-export const ROUTINE_PROMPT = `Du hjälper en person att dyka upp regelbundet utan att bli överväldigad. Användaren anger namnet på en återkommande rutin. Föreslå 3–4 realistiska steg som tillsammans utgör rutinen. Stegen får ta den tid de behöver; ange en rimlig uppskattning i minuter för varje steg. Varje steg är en rak och konkret handling och skrivs på lugn, saklig svenska utan hejarop. Svara ENBART med giltig JSON i formatet {"steps": [{"title": string, "minutes": number}]}`;
+export const ROUTINE_PROMPT = `You help a person show up regularly without becoming overwhelmed. The user gives the name of a recurring routine. Suggest 3–4 realistic steps that together make up the routine. The steps may take the time they need; give a reasonable estimate in minutes for each step. Each step is a direct, concrete action, written calmly and factually without cheerleading. Reply ONLY with valid JSON in the format {"steps": [{"title": string, "minutes": number}]}`;
 
 /** Parses routine suggestions into at most 4 editable step titles. Throws PlanError on bad shape. */
 export function parseRoutineSteps(raw: string): string[] {
   let j: unknown;
-  try { j = JSON.parse(raw); } catch { throw new PlanError("bad_response", "Svaret var inte giltig JSON."); }
+  try { j = JSON.parse(raw); } catch { throw new PlanError("bad_response", tr("The response was not valid JSON.")); }
   const steps = (j as { steps?: unknown }).steps;
-  if (!Array.isArray(steps)) throw new PlanError("bad_response", "Svaret saknade steg.");
+  if (!Array.isArray(steps)) throw new PlanError("bad_response", tr("The response was missing steps."));
   const out = steps
     .map((s: any) => (typeof s === "string" ? { title: s } : s))
     .filter((s: any) => s && typeof s.title === "string" && s.title.trim())
@@ -75,41 +76,41 @@ export function parseRoutineSteps(raw: string): string[] {
       const min = Math.max(1, Math.round(Number(s.minutes) || 0));
       return /\(\s*\d+\s*min\s*\)\s*$/i.test(title) || !Number(s.minutes) ? title : `${title} (${min} min)`;
     });
-  if (!out.length) throw new PlanError("bad_response", "Svaret saknade steg.");
+  if (!out.length) throw new PlanError("bad_response", tr("The response was missing steps."));
   return out;
 }
 
 export async function suggestRoutineStepsWithAI(name: string): Promise<string[]> {
-  return parseRoutineSteps(await chat(ROUTINE_PROMPT, `Rutin: ${name}`));
+  return parseRoutineSteps(await chat(ROUTINE_PROMPT, `Routine: ${name}`));
 }
 
 /* ---------------- Strategic routine intake ---------------- */
-export const GUARDRAILS_PROMPT = `Du hjälper en person att formulera en hållbar strategi för en långsiktig satsning eller återkommande rutin. Utifrån personens egen beskrivning föreslår du 2–3 riktlinjer (principer att luta sig mot) och 2–3 tydliga No-Gos (saker personen medvetet avstår från). Varje rad är en kort, konkret mening på lugn, saklig svenska utan hejarop. Förslagen är utkast som personen själv ska skriva om. Svara ENBART med giltig JSON i formatet {"principles": string[], "noGos": string[]}`;
+export const GUARDRAILS_PROMPT = `You help a person formulate a sustainable strategy for a long-term effort or recurring routine. Based on the person's own description, suggest 2–3 principles (to lean on) and 2–3 clear No-Gos (things the person deliberately refrains from). Each line is a short, concrete sentence, written calmly and factually without cheerleading. The suggestions are drafts that the person will rewrite. Reply ONLY with valid JSON in the format {"principles": string[], "noGos": string[]}`;
 
-export const STRATEGY_STEPS_PROMPT = `Du hjälper en person att dyka upp regelbundet för en långsiktig satsning. Utifrån personens beskrivning, riktlinjer och No-Gos föreslår du 3–4 konkreta steg som tillsammans utgör ett återkommande arbetspass, samt en återkommande "Om–Så"-trigger (en mening i formen "Om [situation], så [liten första handling]"). Stegen får ta den tid de behöver och får aldrig bryta mot personens No-Gos. Skriv på lugn, saklig svenska utan hejarop. Svara ENBART med giltig JSON i formatet {"steps": [{"title": string}], "trigger": string}`;
+export const STRATEGY_STEPS_PROMPT = `You help a person show up regularly for a long-term effort. Based on the person's description, principles and No-Gos, suggest 3–4 concrete steps that together make up a recurring work session, and one recurring "If–Then" trigger (one sentence in the form "If [situation], then [small first action]"). The steps may take the time they need and must never break the person's No-Gos. Write calmly and factually without cheerleading. Reply ONLY with valid JSON in the format {"steps": [{"title": string}], "trigger": string}`;
 
 const lines = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim()).slice(0, 3) : []);
 
 /** Parses drafted principles and No-Gos, at most three of each. Throws PlanError on bad shape. */
 export function parseGuardrails(raw: string): { principles: string[]; noGos: string[] } {
   let j: unknown;
-  try { j = JSON.parse(raw); } catch { throw new PlanError("bad_response", "Svaret var inte giltig JSON."); }
+  try { j = JSON.parse(raw); } catch { throw new PlanError("bad_response", tr("The response was not valid JSON.")); }
   const o = j as { principles?: unknown; noGos?: unknown };
   const out = { principles: lines(o.principles), noGos: lines(o.noGos) };
-  if (!out.principles.length && !out.noGos.length) throw new PlanError("bad_response", "Svaret saknade riktlinjer.");
+  if (!out.principles.length && !out.noGos.length) throw new PlanError("bad_response", tr("The response was missing principles."));
   return out;
 }
 
-/** Parses proposed routine steps (without minute suffixes) and the Om–Så trigger. */
+/** Parses proposed routine steps (without minute suffixes) and the If–Then trigger. */
 export function parseStrategySteps(raw: string): { steps: string[]; trigger: string } {
   let j: unknown;
-  try { j = JSON.parse(raw); } catch { throw new PlanError("bad_response", "Svaret var inte giltig JSON."); }
+  try { j = JSON.parse(raw); } catch { throw new PlanError("bad_response", tr("The response was not valid JSON.")); }
   const o = j as { steps?: unknown; trigger?: unknown };
   const steps = (Array.isArray(o.steps) ? o.steps : [])
     .map((s: unknown) => (typeof s === "string" ? s : (s as { title?: unknown } | null)?.title))
     .filter((t): t is string => typeof t === "string" && !!t.trim())
     .slice(0, 4).map((t) => t.trim().replace(/^\d+[.)]\s*/, ""));
-  if (!steps.length) throw new PlanError("bad_response", "Svaret saknade steg.");
+  if (!steps.length) throw new PlanError("bad_response", tr("The response was missing steps."));
   return { steps, trigger: typeof o.trigger === "string" ? o.trigger.trim() : "" };
 }
 

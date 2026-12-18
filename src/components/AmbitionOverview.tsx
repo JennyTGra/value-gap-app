@@ -1,3 +1,4 @@
+import { locale, tr } from "@/lib/i18n";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Check, Clock, Pencil, Plus } from "lucide-react";
@@ -15,7 +16,7 @@ export const totalPct = (p: Project) => {
   const all = p.phases.flatMap((x) => x.tasks);
   return all.length ? Math.round((all.filter((t) => t.done).length / all.length) * 100) : 0;
 };
-const phaseName = (ph: Phase, i: number) => `Fas ${i + 1}: ${phaseLabel(ph)}`;
+const phaseName = (ph: Phase, i: number) => `${tr("Phase")} ${i + 1}: ${phaseLabel(ph)}`;
 
 export default function AmbitionOverview(props: {
   data: AppData;
@@ -51,9 +52,9 @@ export default function AmbitionOverview(props: {
       >
         <div>
           <Button variant="ghost" size="sm" onClick={props.onBack} className="-ml-3.5 text-muted-foreground hover:text-foreground">
-            <ArrowLeft /> Tillbaka
+            <ArrowLeft /> {tr("Back")}
           </Button>
-          <p className={label + " mt-5"}>Ambitionsöversikt</p>
+          <p className={label + " mt-5"}>{tr("Ambition overview")}</p>
         </div>
 
         <section>
@@ -61,22 +62,22 @@ export default function AmbitionOverview(props: {
             <div className="space-y-4">
               <input value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-xl border bg-card px-4 py-3 font-serif text-2xl tracking-tight outline-hidden focus:ring-2 focus:ring-ring" />
               <label className="block text-sm text-muted-foreground">
-                Måldatum
+                {tr("Target date")}
                 <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} className="mt-2 block rounded-xl border bg-card px-4 py-2.5 text-foreground outline-hidden focus:ring-2 focus:ring-ring" />
               </label>
               <div className="pt-4">
-                <p className={label}>Arbetsverktyg &amp; länkar</p>
-                <p className="mb-4 mt-1 text-xs text-muted-foreground">Appar och sidor du använder i projektet, t.ex. Notion eller Obsidian.</p>
+                <p className={label}>{tr("Work tools & links")}</p>
+                <p className="mb-4 mt-1 text-xs text-muted-foreground">{tr("Apps and pages you use in the project, e.g. Notion or Obsidian.")}</p>
                 <LinksEditor links={links} onChange={setLinks} auto={autoOpen} onAuto={setAutoOpen} />
               </div>
               <div className="pt-4">
-                <p className={label}>Faser och steg</p>
-                <p className="mb-4 mt-1 text-xs text-muted-foreground">Byt namn på faserna och skriv om, lägg till eller ta bort steg.</p>
+                <p className={label}>{tr("Phases and steps")}</p>
+                <p className="mb-4 mt-1 text-xs text-muted-foreground">{tr("Rename the phases and rewrite, add or remove steps.")}</p>
                 <PhaseEditor phases={phases} onChange={setPhases} />
               </div>
               <div className="flex items-center gap-2 pt-2">
-                <Button onClick={() => { props.onEdit({ title: title.trim() || p.title, deadline: deadline || null, phases: cleanPhases(phases), links: cleanLinks(links), autoOpenLinks: autoOpen }); setEditing(false); }}>Spara ändringar</Button>
-                <Button variant="ghost" onClick={() => setEditing(false)}>Avbryt</Button>
+                <Button onClick={() => { props.onEdit({ title: title.trim() || p.title, deadline: deadline || null, phases: cleanPhases(phases), links: cleanLinks(links), autoOpenLinks: autoOpen }); setEditing(false); }}>{tr("Save changes")}</Button>
+                <Button variant="ghost" onClick={() => setEditing(false)}>{tr("Cancel")}</Button>
               </div>
             </div>
           ) : (
@@ -85,39 +86,39 @@ export default function AmbitionOverview(props: {
                 <div className="min-w-0">
                   <h1 className="text-4xl leading-[1.1] md:text-[42px] lg:text-5xl">{p.title}</h1>
                   <p className="mt-3 text-sm text-muted-foreground">
-                    {p.deadline ? `Måldatum: ${new Date(p.deadline + "T12:00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" })}` : "Inget måldatum"}
-                    <span className="mx-2 text-border">|</span>Aktiv fas: Fas {ai + 1}{p.phases[ai] ? ` (${phaseLabel(p.phases[ai])})` : ""}
+                    {p.deadline ? `${tr("Target date:")} ${new Date(p.deadline + "T12:00:00").toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" })}` : tr("No target date")}
+                    <span className="mx-2 text-border">|</span>{tr("Active phase: Phase")} {ai + 1}{p.phases[ai] ? ` (${phaseLabel(p.phases[ai])})` : ""}
                   </p>
                 </div>
                 <Button onClick={() => { setTitle(p.title); setDeadline(p.deadline ?? ""); setPhases(p.phases); setLinks(p.links ?? []); setAutoOpen(p.autoOpenLinks !== false); setEditing(true); }} variant="outline" size="sm" className="mt-1 shrink-0">
-                  <Pencil /> Redigera
+                  <Pencil /> {tr("Edit")}
                 </Button>
               </div>
               <LinkBar links={p.links} className="mt-5" />
               <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-secondary">
                 <div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${progress}%`, transitionTimingFunction: ease }} />
               </div>
-              <p className="mt-2.5 text-xs tabular-nums text-muted-foreground">{progress} % åstadkommit</p>
+              <p className="mt-2.5 text-xs tabular-nums text-muted-foreground">{progress}{tr("% accomplished")}</p>
             </>
           )}
           {!editing && <div className="mt-6 flex flex-wrap items-center gap-2">
-            <Button size="lg" className="h-11 px-6 text-sm" disabled={!steps[0]} onClick={() => steps[0] && props.onFocus(steps[0].id)}>Se nästa steg</Button>
-            <Button variant="ghost" size="lg" className="h-11 px-5 text-sm text-muted-foreground" onClick={() => setResolved(true)}>Avsluta – jag är nöjd</Button>
+            <Button size="lg" className="h-11 px-6 text-sm" disabled={!steps[0]} onClick={() => steps[0] && props.onFocus(steps[0].id)}>{tr("See next step")}</Button>
+            <Button variant="ghost" size="lg" className="h-11 px-5 text-sm text-muted-foreground" onClick={() => setResolved(true)}>{tr("Finish – I'm satisfied")}</Button>
           </div>}
         </section>
 
         <div>
           <section className="border-t pt-6">
-            <h2 className={label}>Nästa steg</h2>
-            <p className="mt-1 text-xs text-muted-foreground">Max 2 mikrosteg, under 5 min</p>
+            <h2 className={label}>{tr("Next steps")}</h2>
+            <p className="mt-1 text-xs text-muted-foreground">{tr("Max 2 micro-steps, under 5 min")}</p>
             <div className="mt-4 grid gap-5 sm:grid-cols-2">
               {steps.length === 0 && (
-                <p className="text-sm text-muted-foreground">{progress === 100 ? "Hela planen är genomförd." : "Inget mer för idag. Vila är också framsteg."}</p>
+                <p className="text-sm text-muted-foreground">{progress === 100 ? tr("The whole plan is complete.") : tr("Nothing more for today. Rest is progress too.")}</p>
               )}
               {steps.map((t) => (
                 <div key={t.id} className={panel}>
                   <p className="text-[19px] font-medium leading-[1.35]">{t.title}</p>
-                  <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><Clock size={12} /> &lt; 5 min · Fas {p.phases.findIndex((ph) => ph.tasks.some((task) => task.id === t.id)) + 1}</p>
+                  <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><Clock size={12} /> {tr("< 5 min · Phase")} {p.phases.findIndex((ph) => ph.tasks.some((task) => task.id === t.id)) + 1}</p>
                 </div>
               ))}
             </div>
@@ -125,12 +126,12 @@ export default function AmbitionOverview(props: {
         </div>
 
         {!editing && <section className="rounded-xl border bg-card p-7">
-          <h2 className={label}>Hela planen (4 faser)</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Öppna en fas för att se stegen. Välj Redigera högst upp för att ändra dem.</p>
+          <h2 className={label}>{tr("The whole plan (4 phases)")}</h2>
+          <p className="mt-1 text-xs text-muted-foreground">{tr("Open a phase to see its steps. Choose Edit at the top to change them.")}</p>
           <div className="mt-3 divide-y">
             {p.phases.map((ph, i) => {
               const v = pct(ph);
-              const status = v === 100 ? "Slutförd" : i === ai ? "Aktiv" : "Planerad";
+              const status = v === 100 ? tr("Completed") : i === ai ? tr("Active") : tr("Planned");
               return (
                 <details key={ph.id} open={i === ai} className="py-3">
                   <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm">
@@ -146,7 +147,7 @@ export default function AmbitionOverview(props: {
                         <span className="min-w-0">{t.title}</span>
                       </li>
                     ))}
-                    {!ph.tasks.length && <li>Inga steg i den här fasen än.</li>}
+                    {!ph.tasks.length && <li>{tr("No steps in this phase yet.")}</li>}
                   </ul>
                 </details>
               );
@@ -162,20 +163,20 @@ export default function AmbitionOverview(props: {
 
       {resolved && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-background px-6 py-10">
-          <div role="dialog" aria-modal="true" aria-label="Dagens sammanfattning" className="animate-fade-up mx-auto w-full max-w-lg rounded-2xl border bg-card p-8 sm:p-10">
-            <p className={label}>Loopen är stängd</p>
-            <h2 className="mt-4 text-2xl sm:text-3xl">Bra jobbat för idag.</h2>
-            <p className="mt-3 leading-relaxed text-muted-foreground">Du har flyttat din ambition framåt och kan stänga skärmen med gott samvete.</p>
+          <div role="dialog" aria-modal="true" aria-label={tr("Today's summary")} className="animate-fade-up mx-auto w-full max-w-lg rounded-2xl border bg-card p-8 sm:p-10">
+            <p className={label}>{tr("The loop is closed")}</p>
+            <h2 className="mt-4 text-2xl sm:text-3xl">{tr("Well done for today.")}</h2>
+            <p className="mt-3 leading-relaxed text-muted-foreground">{tr("You've moved your ambition forward and can close the screen with a clear conscience.")}</p>
             <hr className="my-7" />
-            <p className={label}>Det här har du åstadkommit idag</p>
+            <p className={label}>{tr("Here is what you accomplished today")}</p>
             {wins.length ? (
               <ul className="mt-4 space-y-2">{wins.map((w, i) => <li key={i} className="flex items-start gap-2.5"><Check size={15} className="mt-1 shrink-0 text-success-deep" /> <span className="min-w-0">{w.taskName}</span></li>)}</ul>
-            ) : <p className="mt-4 text-muted-foreground">Du gav dig själv utrymme idag. Det räknas också.</p>}
-            <p className="mt-6 text-sm text-muted-foreground">{progress} % av hela planen är nu genomförd.</p>
+            ) : <p className="mt-4 text-muted-foreground">{tr("You gave yourself space today. That counts too.")}</p>}
+            <p className="mt-6 text-sm text-muted-foreground">{progress}{tr("% of the whole plan is now complete.")}</p>
             <hr className="my-7" />
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="lg" className="h-11 px-6 text-sm" onClick={props.onCloseDown}>Stäng ner för idag</Button>
-              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setResolved(false)}>Inte riktigt klar än</Button>
+              <Button size="lg" className="h-11 px-6 text-sm" onClick={props.onCloseDown}>{tr("Close down for today")}</Button>
+              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setResolved(false)}>{tr("Not quite done yet")}</Button>
             </div>
           </div>
         </div>
@@ -190,10 +191,10 @@ function Notes({ data, project, onAdd, onRemove }: { data: AppData; project: Pro
   const notes = data.scratchpadBank.filter((n) => n.ambitionId ? n.ambitionId === project.id : n.project === project.title);
   return (
     <section className={panel + " min-w-0"}>
-      <h2 className={label}>Mina anteckningar och idéarkiv</h2>
-      <p className="mt-1 text-xs text-muted-foreground">Samlad yta för kontext och tankar</p>
+      <h2 className={label}>{tr("My notes and idea archive")}</h2>
+      <p className="mt-1 text-xs text-muted-foreground">{tr("One place for context and thoughts")}</p>
       <ul className="mt-4 max-h-56 space-y-3 overflow-y-auto text-sm leading-relaxed">
-        {notes.length === 0 && !adding && <li className="text-muted-foreground">Här samlas dina tankar, länkar och insikter.</li>}
+        {notes.length === 0 && !adding && <li className="text-muted-foreground">{tr("Your thoughts, links and insights gather here.")}</li>}
         {notes.map((n) => (
           <li key={n.id} className="group flex gap-3">
             <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-sand-deep" />
@@ -201,24 +202,24 @@ function Notes({ data, project, onAdd, onRemove }: { data: AppData; project: Pro
               <p className="whitespace-pre-wrap break-words">
                 {/^https?:\/\//.test(n.text) ? <a href={n.text} target="_blank" rel="noreferrer" className="underline">{n.text}</a> : n.text}
               </p>
-              <button className="mt-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => onRemove(n.id)}>Ta bort</button>
+              <button className="mt-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => onRemove(n.id)}>{tr("Remove")}</button>
             </div>
           </li>
         ))}
       </ul>
       <div className="grid transition-[grid-template-rows] duration-300" style={{ gridTemplateRows: adding ? "1fr" : "0fr", transitionTimingFunction: ease }}>
         <div className="overflow-hidden">
-          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder="En tanke, en länk, en insikt..."
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder={tr("A thought, a link, an insight...")}
             className="mt-4 w-full resize-none rounded-xl border bg-background px-4 py-3 text-sm leading-relaxed outline-hidden focus:ring-2 focus:ring-ring" />
           <div className="mt-3 flex items-center gap-2 pb-1">
-            <Button size="sm" disabled={!text.trim()} onClick={() => { onAdd(text.trim()); setText(""); setAdding(false); }}>Spara</Button>
-            <Button variant="ghost" size="sm" onClick={() => setAdding(false)}>Avbryt</Button>
+            <Button size="sm" disabled={!text.trim()} onClick={() => { onAdd(text.trim()); setText(""); setAdding(false); }}>{tr("Save")}</Button>
+            <Button variant="ghost" size="sm" onClick={() => setAdding(false)}>{tr("Cancel")}</Button>
           </div>
         </div>
       </div>
       {!adding && (
         <Button variant="outline" size="sm" onClick={() => setAdding(true)} className="mt-5">
-          <Plus /> Lägg till ny anteckning/länk
+          <Plus /> {tr("Add a new note/link")}
         </Button>
       )}
     </section>
@@ -228,10 +229,10 @@ function Notes({ data, project, onAdd, onRemove }: { data: AppData; project: Pro
 function HistoryCard({ data, today, taskNames, ambitionId }: { data: AppData; today: string; taskNames: Set<string>; ambitionId: string }) {
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(today, -i)), [today]);
   const dayLabel = (d: string) =>
-    d === today ? "Idag" : d === addDays(today, -1) ? "Igår" : new Date(d + "T12:00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
+    d === today ? tr("Today") : d === addDays(today, -1) ? tr("Yesterday") : new Date(d + "T12:00:00").toLocaleDateString(locale(), { day: "numeric", month: "short" });
   return (
     <section className={panel + " min-w-0"}>
-      <h2 className={label}>Senast gjort (skamfri historik)</h2>
+      <h2 className={label}>{tr("Recently done (shame-free history)")}</h2>
       <ul className="mt-4 max-h-56 space-y-3 overflow-y-auto text-sm leading-relaxed">
         {days.flatMap((d) => {
           const items = data.historyLog.filter((e) => e.date === d && e.status === "COMPLETED" && (e.ambitionId ? e.ambitionId === ambitionId : e.taskName && taskNames.has(e.taskName)));
@@ -239,14 +240,14 @@ function HistoryCard({ data, today, taskNames, ambitionId }: { data: AppData; to
             return items.map((x, i) => (
               <li key={d + i} className="flex gap-3">
                 <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-sand-deep" />
-                <span><span className="font-medium">{dayLabel(d)}:</span> {/^(Dök upp|Du dök upp)/.test(x.taskName ?? "") ? x.taskName : `Slutförde mikrosteget "${x.taskName}"`}</span>
+                <span><span className="font-medium">{dayLabel(d)}:</span> {/^(Dök upp|Du dök upp|Showed up|You showed up)/.test(x.taskName ?? "") ? x.taskName : tr('Completed the micro-step "{name}"', { name: x.taskName ?? "" })}</span>
               </li>
             ));
           if (d === today) return [];
           return [
             <li key={d} className="flex gap-3 text-muted-foreground">
               <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-border" />
-              <span><span className="font-medium text-foreground">{dayLabel(d)}:</span> ANDRA PRIORITERINGAR (Planerad återhämtning – bevarade din kognitiva energi)</span>
+              <span><span className="font-medium text-foreground">{dayLabel(d)}:</span> {tr("OTHER PRIORITIES (Planned recovery – preserved your cognitive energy)")}</span>
             </li>,
           ];
         })}

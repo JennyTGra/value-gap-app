@@ -11,3 +11,4 @@
 - [x] Platt redaktionell stil: inga skuggor, ockra för etiketter och siffror, lättare rubriker, kort i par.
 - [x] Arbetsverktyg & länkar på projekt och rutiner, med automatisk öppning vid start; bakgrund #FAF9F9.
 - [ ] Logga steg till Notion och Obsidian (väntar på att användaren väljer upplägg).
+- [x] Engelska som standardspråk med språkväljare för svenska i menyn; all text finns på båda språken.
