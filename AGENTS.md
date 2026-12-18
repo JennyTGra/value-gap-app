@@ -17,3 +17,4 @@
 - Decide the opening view with `openingView` in valuegap helpers and keep test feedback notes in localStorage through `src/lib/feedback.ts`; feedback must survive an app reset and stay out of the app-data sync.
 - Keep countdown rules (end timestamp, pause, resume) in `src/lib/timer.ts` and store running focus and work-session timers in localStorage there; a timer must survive navigation and reload without entering the app-data sync.
 - Edit phases and steps through the shared `PhaseEditor` in both the plan creator and the ambition overview; one editor keeps delete, add and growing text fields identical.
+- Rank and cap today's cards with `todayOptions` and keep area rules in valuegap helpers, with areas stored as a meta row and `areaId` on projects and routines; the daily view stays a pure render of tested rules.

@@ -7,3 +7,4 @@
 - [x] Testfeedback: planredigering (ta bort steg, synlig text), rutinskapare i egen ruta, sparad timer och paus, omsortering.
 - [x] Arbetspass visar bara valt projekt/rutin, rutiner med egna namn, valfri signal.
 - [x] Avslut: viloskärm, tid i loggen, rutiner som små ambitioner med anteckningar.
+- [x] Områden, Dagens 2-sekundersval, strategisk rutin med godkännande och "Min strategi & No-Gos".

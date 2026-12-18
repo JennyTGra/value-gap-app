@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Check, Pause, Play, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { StepNote } from "@/components/RoutinesPanel";
+import { StepNote, StrategyNote } from "@/components/RoutinesPanel";
 import { isRoutineTrack, routineTrackId, SESSION_LENGTHS, showedUpLine, todaysChoices, type Project, type Routine } from "@/lib/valuegap";
 import {
   askToNotify, CHIME_KEY, clearStored, clock, isPaused, loadStored, notify, pauseCountdown, playChime, resumeCountdown, saveStored,
@@ -219,6 +219,7 @@ export default function WorkSession(props: {
         <p role="timer" aria-label="Återstående tid" className="mt-6 text-center font-serif text-6xl font-light tabular-nums tracking-tight sm:text-7xl">{flow ? "Flow" : clock(left)}</p>
         <p role="status" className="mt-3 text-center text-sm text-muted-foreground">{flow ? "Ingen timer – jobba så länge det känns bra." : paused ? "Passet är pausat. Tiden står still tills du återupptar." : "Vi stämmer av när tiden är ute."}</p>
         <div className="mt-10 rounded-2xl border bg-card p-4 shadow-soft sm:p-7">{checklist}</div>
+        {routine && <div className="mt-4"><StrategyNote routine={routine} /></div>}
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           {!flow && <Button variant="outline" size="lg" className="h-11 px-6 text-sm" onClick={togglePause}>{paused ? <><Play /> Återuppta</> : <><Pause /> Pausa passet</>}</Button>}
           <Button variant="outline" size="lg" className="h-11 px-6 text-sm" onClick={() => { setPausedAt(pausedAt ?? Date.now()); setStage("summary"); }}>Stäm av nu</Button>

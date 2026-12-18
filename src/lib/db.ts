@@ -13,6 +13,8 @@ export type Ambition = {
   horizon?: number | undefined;
   modular?: boolean | undefined;
   order?: number | undefined;
+  areaId?: string | undefined;
+  priority?: number | undefined;
 };
 
 export type DbPhase = { id: string; ambitionId: string; title: string; order: number };

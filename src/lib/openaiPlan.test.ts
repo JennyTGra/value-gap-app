@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePlanJson, parseRoutineSteps, PlanError } from "./openaiPlan";
+import { parsePlanJson, parseRoutineSteps, parseGuardrails, parseStrategySteps, PlanError } from "./openaiPlan";
 
 const phase = (n: number) => ({ title: `P${n}`, steps: Array.from({ length: 9 }, (_, i) => ({ title: `s${i}`, minutes: 20 })) });
 
@@ -27,5 +27,18 @@ describe("parseRoutineSteps", () => {
   });
   it("rejects a reply without steps", () => {
     expect(() => parseRoutineSteps(JSON.stringify({ steps: [] }))).toThrow(PlanError);
+  });
+});
+
+describe("strategic routine drafts", () => {
+  it("keeps at most three principles and three No-Gos", () => {
+    const four = ["a", "b", " c ", "d"];
+    expect(parseGuardrails(JSON.stringify({ principles: four, noGos: four }))).toEqual({ principles: ["a", "b", "c"], noGos: ["a", "b", "c"] });
+    expect(() => parseGuardrails(JSON.stringify({ principles: [], noGos: [] }))).toThrow(PlanError);
+  });
+  it("reads proposed steps and the Om–Så trigger", () => {
+    const r = parseStrategySteps(JSON.stringify({ steps: [{ title: "1. Öppna utkastet" }, "Skriv vidare"], trigger: " Om jag har druckit kaffe, så öppnar jag utkastet " }));
+    expect(r).toEqual({ steps: ["Öppna utkastet", "Skriv vidare"], trigger: "Om jag har druckit kaffe, så öppnar jag utkastet" });
+    expect(() => parseStrategySteps(JSON.stringify({ steps: [] }))).toThrow(PlanError);
   });
 });

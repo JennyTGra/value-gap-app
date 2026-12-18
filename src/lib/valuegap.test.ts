@@ -3,6 +3,7 @@ import {
   generatePlan, todaysChoices, shouldTriggerPanic, closeDays, parkTask, finishTask, addReflection, emptyData,
   routineDueOn, routinesDue, sessionTracks, toggleRoutineStep, doneRoutineIds, completeTask, reopenTask, closeSession,
   suggestRoutineSteps, openingView, SESSION_LENGTHS, routineTrackId, isRoutineTrack, swapTasks, setRoutineStepNote, type Routine,
+  todayOptions, projectMeta, priorityOf, routineChoices, areaContents, removeArea, type Project,
 } from "./valuegap";
 
 describe("valuegap", () => {
@@ -138,5 +139,54 @@ describe("opening view", () => {
     expect(openingView(emptyData)).toBe("INTAKE");
     expect(openingView({ projects: [], routines: [routine] })).toBe("GATEWAY");
     expect(openingView({ projects: [generatePlan("Skriv en bok", 0, 1, true)], routines: [] })).toBe("GATEWAY");
+  });
+});
+
+describe("areas and today's 2-second choice", () => {
+  const today = "2026-12-14";
+  const proj = (id: string, patch: Partial<Project> = {}): Project => ({ ...generatePlan(id, 0, 1, false), id, title: id, ...patch });
+  const rout = (id: string, patch: Partial<Routine> = {}): Routine => ({ id, name: id, days: [], steps: [{ id: id + "1", title: "ett" }, { id: id + "2", title: "två" }, { id: id + "3", title: "tre" }], createdAt: today, ...patch });
+  const base = { ...emptyData, areas: [{ id: "a1", name: "Studier" }] };
+
+  it("a card shows priority and days left, and never mentions a passed date", () => {
+    expect(projectMeta(proj("p", { priority: 8, deadline: "2026-12-19" }), today)).toBe("Prioritet 8/10 · 5 dagar kvar");
+    expect(projectMeta(proj("p", { priority: 8, deadline: "2026-12-01" }), today)).toBe("Prioritet 8/10");
+    expect(priorityOf(proj("p", { context: "Drivkraft: x · Prioritet: 7/10 · Fallgrop: y" }))).toBe(7);
+  });
+  it("shows at most four cards, highest priority first, then the nearest date", () => {
+    const projects = [proj("low", { priority: 2 }), proj("far", { priority: 9, deadline: "2027-03-01" }), proj("near", { priority: 9, deadline: "2026-12-20" }), proj("mid", { priority: 5 }), proj("rest", { priority: 10, paused: true })];
+    const { shown, more } = todayOptions({ ...base, projects, routines: [rout("r")] }, today);
+    expect(shown).toHaveLength(4);
+    expect(shown.map((o) => o.title)).toEqual(["near", "far", "mid", "r"]);
+    expect(more.map((o) => o.title)).toEqual(["low"]);
+    expect(shown[3]).toMatchObject({ kind: "routine", meta: "Rutin · Idag" });
+  });
+  it("cards carry the area name, and a routine finished today is no longer offered", () => {
+    const d = { ...base, projects: [proj("p", { areaId: "a1" })], routines: [rout("r", { areaId: "a1" })] };
+    expect(todayOptions(d, today).shown.map((o) => o.area)).toEqual(["Studier", "Studier"]);
+    const done = { ...d, routineDone: { date: today, ids: ["r1", "r2", "r3"] } };
+    expect(todayOptions(done, today).shown.map((o) => o.title)).toEqual(["p"]);
+  });
+  it("a chosen routine reveals at most two open steps", () => {
+    expect(routineChoices(rout("r"), ["r1"]).map((s) => s.id)).toEqual(["r2", "r3"]);
+    expect(routineChoices(rout("r"), [])).toHaveLength(2);
+  });
+  it("an area separates projects from routines and archives finished projects", () => {
+    const finished = proj("klar", { areaId: "a1" });
+    finished.phases.forEach((ph) => ph.tasks.forEach((t) => (t.done = true)));
+    const d = { ...base, projects: [proj("p", { areaId: "a1" }), finished, proj("fri")], routines: [rout("r", { areaId: "a1" })] };
+    const inside = areaContents(d, "a1");
+    expect(inside.active.map((p) => p.id)).toEqual(["p"]);
+    expect(inside.archived.map((p) => p.id)).toEqual(["klar"]);
+    expect(inside.routines.map((r) => r.id)).toEqual(["r"]);
+    expect(areaContents(d, null).active.map((p) => p.id)).toEqual(["fri"]);
+  });
+  it("removing an area keeps its projects and routines, without the label", () => {
+    const d = removeArea({ ...base, projects: [proj("p", { areaId: "a1" })], routines: [rout("r", { areaId: "a1" })] }, "a1");
+    expect(d.areas).toHaveLength(0);
+    expect(d.projects).toHaveLength(1);
+    expect(d.routines).toHaveLength(1);
+    expect(d.projects[0]!.areaId).toBeUndefined();
+    expect(d.routines[0]!.areaId).toBeUndefined();
   });
 });

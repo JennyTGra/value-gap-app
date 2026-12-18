@@ -8,19 +8,23 @@ import FeedbackNotes from "@/components/FeedbackNotes";
 import WorkSession, { type SavedSession } from "@/components/WorkSession";
 import PhaseEditor, { cleanPhases } from "@/components/PhaseEditor";
 import { clearStored, loadStored, FOCUS_TIMER_KEY, WORK_SESSION_KEY } from "@/lib/timer";
-import RoutinesPanel, { TodayRoutines } from "@/components/RoutinesPanel";
+import RoutinesPanel from "@/components/RoutinesPanel";
+import TodayChoice from "@/components/TodayChoice";
+import AreasPanel from "@/components/AreasPanel";
+import AreaPicker from "@/components/AreaPicker";
 import { generatePlanWithOpenAI, PlanError } from "@/lib/openaiPlan";
 import { Loader2 } from "lucide-react";
 import {
   ArrowRight, Check, Clock, Feather, Lock, Sun, Moon, Pause, CalendarArrowUp, Leaf,
   Plus, PencilLine, Pencil, RotateCcw, ShieldCheck, X, Play, Coffee, Menu, ArrowUpDown,
-  Lightbulb, FolderOpen, History, Settings2, Shuffle, Save, Target, Repeat, Timer,
+  Lightbulb, FolderOpen, History, Settings2, Shuffle, Save, Target, Repeat, Timer, Layers,
 } from "lucide-react";
 import {
   type AppData, type AppState, type Project, type Task, type LogEntry,
   emptyData, generatePlan, todaysChoices, shouldTriggerPanic,
   todayKey, addDays, closeDays, openingView, currentPhaseIndex, uid, parkTask, addReflection,
   type Routine, completeTask, reopenTask, toggleRoutineStep, closeSession, routinesDue, doneRoutineIds, sessionTracks, routineTrackId, swapTasks, setRoutineStepNote,
+  type Area, todayOptions, removeArea,
 } from "@/lib/valuegap";
 
 const card = "rounded-2xl border bg-card shadow-soft";
@@ -82,6 +86,17 @@ export default function ValueGapApp() {
   const dueRoutines = routinesDue(data.routines, today);
   const routineDone = doneRoutineIds(data, today);
   const tracks = sessionTracks(data.projects, data.routines, today);
+  const options = todayOptions(data, today);
+  /** Returns the id of the area with this name, creating it when it is new. */
+  const addArea = (name: string) => {
+    const found = data.areas.find((a) => a.name.toLowerCase() === name.trim().toLowerCase());
+    if (found) return found.id;
+    const id = uid();
+    setData((d) => ({ ...d, areas: [...d.areas, { id, name: name.trim() }] }));
+    return id;
+  };
+  const moveToArea = <T extends { id: string; areaId?: string | undefined }>(list: T[], id: string, areaId: string | null): T[] =>
+    list.map((x) => { if (x.id !== id) return x; const { areaId: _old, ...rest } = x; return (areaId ? { ...rest, areaId } : rest) as T; });
   const toggleRoutine = (stepId: string, title: string) => setData((d) => toggleRoutineStep(d, stepId, title, today));
   const openSession = (track?: string | null, resume = false) => { setOverviewId(null); setMenuOpen(false); setSession({ track: track ?? project?.id ?? null, resume }); window.scrollTo(0, 0); };
   const routineNote = (routineId: string, stepId: string, note: string) => setData((d) => setRoutineStepNote(d, routineId, stepId, note));
@@ -198,6 +213,7 @@ export default function ValueGapApp() {
         )}
         {!session && !overviewProject && data.appState === "INTAKE" && (
           <Intake
+            areas={data.areas} onAddArea={addArea}
             canCancel={data.projects.length > 0 || data.routines.length > 0}
             onCancel={() => go("GATEWAY")}
             onIdea={addIdea}
@@ -205,24 +221,18 @@ export default function ValueGapApp() {
           />
         )}
         {!session && !overviewProject && data.appState === "GATEWAY" && (
-          <Gateway
-            data={data} project={project} live={live} choices={choices} selected={current?.id ?? null} setSelected={setSelected}
-            today={today} now={now}
-            onStart={(id) => { if (project) startTask(id, project.id); }}
-            resume={resume}
+          <TodayChoice
+            data={data} today={today} now={now} shown={options.shown} more={options.more}
+            onPick={(id) => { setSelected(null); setData((d) => ({ ...d, activeId: id })); }}
+            onStart={startTask}
             onSnooze={() => setData((d) => ({ ...d, snoozeUntil: Date.now() + 30 * 60000 }))}
             onWake={() => setData((d) => ({ ...d, snoozeUntil: null }))}
-            onDefer={(days) => {
-              const until = addDays(today, days);
-              const ids = new Set(choices.map((c) => c.id));
-              updateTasks((t) => (ids.has(t.id) ? { ...t, deferUntil: until } : t));
-            }}
+            onDefer={(ids, days) => { const until = addDays(today, days); updateTasks((t) => (ids.includes(t.id) ? { ...t, deferUntil: until } : t)); }}
             onRecovery={() => log({ date: today, status: "RECOVERY" })}
-            onSwitch={(id) => { setSelected(null); setData((d) => ({ ...d, activeId: id })); }}
             onNew={newAmbition}
             onRename={(id, title) => updateTasks((t) => (t.id === id ? { ...t, title } : t))}
-            onOverview={() => { setMenuTab("ambitions"); setMenuOpen(true); }}
-            routines={dueRoutines} routineDone={routineDone} onToggleRoutine={toggleRoutine}
+            onOverview={(id) => { setOverviewId(id); window.scrollTo(0, 0); }}
+            onToggleRoutine={toggleRoutine}
             onSession={tracks.length ? () => openSession() : undefined}
             onStartRoutine={(id) => openSession(routineTrackId(id))} onRoutineNote={routineNote}
             onSwap={(x, y) => setData((d) => swapTasks(d, x, y))}
@@ -256,6 +266,11 @@ export default function ValueGapApp() {
       {menuOpen && (
         <SideMenu
           data={data} today={today} initialTab={menuTab}
+          onAddArea={addArea}
+          onRenameArea={(id, name) => setData((d) => ({ ...d, areas: d.areas.map((a) => (a.id === id ? { ...a, name } : a)) }))}
+          onRemoveArea={(id) => setData((d) => removeArea(d, id))}
+          onMoveProject={(id, areaId) => setData((d) => ({ ...d, projects: moveToArea(d.projects, id, areaId) }))}
+          onMoveRoutine={(id, areaId) => setData((d) => ({ ...d, routines: moveToArea(d.routines, id, areaId) }))}
           onClose={() => { setMenuOpen(false); setMenuTab(null); }}
           onNew={() => { setOverviewId(null); setSession(null); newAmbition(); }}
           onSaveRoutine={(r) => setData((d) => ({ ...d, routines: d.routines.some((x) => x.id === r.id) ? d.routines.map((x) => (x.id === r.id ? r : x)) : [...d.routines, r] }))}
@@ -289,7 +304,8 @@ export default function ValueGapApp() {
 }
 
 /* ---------------- Screen 1: Intake ---------------- */
-function Intake({ onApprove, canCancel, onCancel, onIdea }: { onApprove: (p: Project, focus: boolean) => void; canCancel: boolean; onCancel: () => void; onIdea: (t: string) => void }) {
+function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea }: { onApprove: (p: Project, focus: boolean) => void; canCancel: boolean; onCancel: () => void; onIdea: (t: string) => void; areas: Area[]; onAddArea: (name: string) => string }) {
+  const [areaId, setAreaId] = useState<string | null>(null);
   const [step, setStep] = useState<"dump" | "domain" | "q" | "context" | "plan">("dump");
   const [dump, setDump] = useState("");
   const [domain, setDomain] = useState<number | null>(null);
@@ -329,7 +345,7 @@ function Intake({ onApprove, canCancel, onCancel, onIdea }: { onApprove: (p: Pro
       setAiLoading(false);
     }
     phases = phases.map((ph, i) => i === 0 && ph.tasks[0] ? { ...ph, tasks: [{ ...ph.tasks[0], title: micro.trim(), minutes: 5 }, ...ph.tasks.slice(1)] } : ph);
-    setPlan({ ...base, title, phases, deadline: deadline || null, context });
+    setPlan({ ...base, title, phases, deadline: deadline || null, context, ...(priority !== null ? { priority } : {}), ...(areaId ? { areaId } : {}) });
     setStep("plan");
   };
   const DRIVES = [
@@ -370,6 +386,9 @@ function Intake({ onApprove, canCancel, onCancel, onIdea }: { onApprove: (p: Pro
           placeholder="t.ex. Genomföra min huvudambition och färdigställa underlaget"
           className={`${card} mt-4 w-full resize-y p-6 text-base leading-relaxed outline-hidden focus:ring-2 focus:ring-ring`}
         />
+        <p className="mt-8 text-sm font-medium">Område (valfritt)</p>
+        <p className="mt-1 text-sm text-muted-foreground">Samla projektet med annat som hör ihop, t.ex. Studier.</p>
+        <div className="mt-3"><AreaPicker areas={areas} value={areaId} onChange={setAreaId} onCreate={onAddArea} /></div>
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
           {canCancel ? <button className="text-sm text-muted-foreground" onClick={onCancel}>Avbryt</button> : <span />}
           <button className={btnPrimary} disabled={dump.trim().length < 3} onClick={() => setStep("domain")}>
@@ -524,148 +543,6 @@ function Choice({ label, options, value, onChange }: { label: string; options: s
   );
 }
 
-/* ---------------- Screen 2: Morgonvyn ---------------- */
-function Gateway(props: {
-  data: AppData; project: Project | undefined; live: Project[]; choices: Task[]; selected: string | null; setSelected: (id: string) => void;
-  today: string; now: number; onStart: (id: string) => void; resume?: Task | undefined; onSnooze: () => void; onWake: () => void; onDefer: (days: number) => void;
-  onRecovery: () => void; onSwitch: (id: string) => void; onNew: () => void;
-  onRename: (id: string, title: string) => void; onOverview: () => void;
-  routines: Routine[]; routineDone: string[]; onToggleRoutine: (stepId: string, title: string) => void;
-  onSession: (() => void) | undefined; onRoutines: () => void;
-  onStartRoutine: (routineId: string) => void; onRoutineNote: (routineId: string, stepId: string, note: string) => void;
-  onSwap: (a: string, b: string) => void;
-  pendingSession: string | null; onResumeSession: () => void; onDropSession: () => void;
-}) {
-  const { data, project, live, choices, selected, setSelected, today, now } = props;
-  const [menu, setMenu] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
-  const restedToday = data.historyLog.some((e) => e.date === today && e.status === "RECOVERY");
-  const snoozed = data.snoozeUntil !== null && now < data.snoozeUntil;
-  const others = live.filter((p) => p.id !== project?.id);
-  const todayRoutines = <TodayRoutines routines={props.routines} done={props.routineDone} onToggle={props.onToggleRoutine} onNote={props.onRoutineNote} onStart={props.onSession ? props.onStartRoutine : undefined} />;
-  const pending = props.pendingSession && (
-    <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-sand-deep/30 bg-champagne/40 p-5 text-left sm:p-6">
-      <div className="min-w-0"><p className={eyebrow}>Pågående arbetspass</p><p className="mt-1.5 text-sm">{props.pendingSession} – passet väntar där du lämnade det.</p></div>
-      <div className="flex flex-wrap items-center gap-1"><Button onClick={props.onResumeSession}><Play /> Återgå till passet</Button><Button variant="ghost" size="sm" onClick={props.onDropSession}>Släpp passet</Button></div>
-    </div>
-  );
-
-  if (!project) {
-    return (
-      <section className="animate-fade-up text-center">
-        <h1 className={pageTitle}>Alla projekt vilar just nu.</h1>
-        <p className="mt-3 text-muted-foreground">Det är helt i sin ordning. Du hittar dem i menyn när du vill.</p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          {props.onSession && <button className={btnPrimary} onClick={props.onSession}><Timer size={15} /> Starta arbetspass</button>}
-          <button className={btnGhost} onClick={props.onNew}><Plus size={15} /> Ny ambition</button>
-        </div>
-        {pending}
-        <div className="text-left">{todayRoutines}</div>
-      </section>
-    );
-  }
-
-  return (
-    <section className="animate-fade-up">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
-        <div className="min-w-0">
-          <p className={eyebrow + " flex items-center gap-2"}><Sun size={14} className="text-sand-deep" /> Idag</p>
-          <h1 className={pageTitle + " mt-3"}>Dina nästa steg</h1>
-        </div>
-        {props.onSession && <button className={btnPrimary} onClick={props.onSession}><Timer size={15} /> Starta arbetspass</button>}
-      </div>
-      <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-        <span>{project.title} · Fas {Math.min(currentPhaseIndex(project) + 1, 4)} av 4</span>
-        <button className="inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground" onClick={props.onOverview}><Target size={12} /> Ambitionsöversikt</button>
-      </p>
-
-      {pending}
-      {props.resume && <div className="mt-8 rounded-2xl border border-sand-deep/30 bg-champagne/40 p-5 sm:p-6"><p className={eyebrow}>Påbörjat · {props.resume.title}</p><p className="mt-2 text-sm">Här var du: {props.resume.resumeNote || "Du påbörjade det här steget."} – Vill du fortsätta?</p><Button className="mt-4" onClick={() => props.resume && props.onStart(props.resume.id)}>Fortsätt steget <Play size={14} /></Button></div>}
-
-      {restedToday ? (
-        <div className={`${card} mt-8 px-6 py-12 text-center`}>
-          <Leaf className="mx-auto text-sand-deep" size={20} />
-          <p className="mt-4 text-2xl">Du har gjort det bra idag!</p>
-          <p className="mt-2 text-sm text-muted-foreground">Planerad återhämtning. En vilodag bevarar din kognitiva energi.</p>
-        </div>
-      ) : !choices.length ? (
-        <div className={`${card} mt-8 px-6 py-12 text-center`}>
-          <p className="text-2xl">Inget väntar på dig idag.</p>
-          <p className="mt-2 text-sm text-muted-foreground">Stegen ligger lugnt kvar till sin dag.</p>
-        </div>
-      ) : (
-        <>
-          <div className={`mt-8 grid gap-4 sm:grid-cols-2 transition-opacity duration-700 ${snoozed ? "opacity-50" : ""}`}>
-            {choices.map((t) => {
-              const on = selected === t.id;
-              if (editing === t.id) {
-                return (
-                  <div key={t.id} className={`${card} p-6 sm:p-7`}>
-                    <input autoFocus defaultValue={t.title} aria-label="Redigera steg"
-                      onBlur={(e) => { if (e.target.value.trim()) props.onRename(t.id, e.target.value.trim()); setEditing(null); }}
-                      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-                      className="w-full rounded-xl border bg-background px-4 py-3 text-lg outline-hidden focus:ring-2 focus:ring-ring" />
-                  </div>
-                );
-              }
-              return (
-                <div key={t.id}
-                  className={`${card} flex flex-col p-6 text-left transition sm:p-7 ${on ? "border-sand-deep ring-2 ring-accent" : ""}`}>
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs text-muted-foreground"><Clock size={12} />&lt; 5 min</span>
-                    <span className="flex items-center gap-3">
-                      <button aria-label="Redigera" className="text-muted-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); setEditing(t.id); }}><Pencil size={14} /></button>
-                      <span className={`grid h-5 w-5 place-items-center rounded-full border ${on ? "border-primary bg-primary text-primary-foreground" : ""}`}>{on && <Check size={12} />}</span>
-                    </span>
-                  </div>
-                  <p className="mt-5 flex-1 font-serif text-xl leading-snug tracking-tight">{t.title}</p>
-                  <Button className="mt-7 h-auto min-h-11 w-full whitespace-normal py-2.5" onClick={() => props.onStart(t.id)}>Jag vill ta ett mikrosteg! <ArrowRight size={14} /></Button>
-                  <Button variant="link" className="mt-2 h-auto w-full whitespace-normal py-1.5 text-xs font-normal text-muted-foreground" onClick={() => { setSelected(t.id); setMenu(!menu); }}>Börja senare (skuldfri förskjutning)</Button>
-                </div>
-              );
-            })}
-          </div>
-          {choices.length > 1 && !snoozed && (
-            <button className="mt-4 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground" onClick={() => { const [x, y] = choices; if (x && y) props.onSwap(x.id, y.id); }}>
-              <ArrowUpDown size={12} /> Byt ordning
-            </button>
-          )}
-
-          {snoozed ? (
-            <div className="mt-10 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-sand-deep" />
-              Vilar i bakgrunden till {new Date(data.snoozeUntil ?? now).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}.
-              <button className="underline underline-offset-4" onClick={props.onWake}>Jag är redo nu</button>
-            </div>
-          ) : (
-            <div>
-                {menu && (
-                  <div className={`${card} animate-fade-up mt-3 grid max-w-sm gap-1 p-2`}>
-                    <MenuItem icon={<Pause size={15} />} label="+30 minuters lugn vila" onClick={() => { setMenu(false); props.onSnooze(); }} />
-                    <MenuItem icon={<CalendarArrowUp size={15} />} label="Flytta varsamt till imorgon" onClick={() => { setMenu(false); props.onDefer(1); }} />
-                    <MenuItem icon={<CalendarArrowUp size={15} />} label="Flytta till nästa vecka" onClick={() => { setMenu(false); props.onDefer(7); }} />
-                    <MenuItem icon={<Leaf size={15} />} label="Markera som planerad återhämtning" onClick={() => { setMenu(false); props.onRecovery(); }} />
-                    {others.map((p) => <MenuItem key={p.id} icon={<Shuffle size={15} />} label={`Byt till: ${p.title}`} onClick={() => { setMenu(false); props.onSwitch(p.id); }} />)}
-                  </div>
-                )}
-            </div>
-          )}
-        </>
-      )}
-      {todayRoutines}
-      <button className="mt-8 inline-flex items-center gap-2 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={props.onRoutines}><Repeat size={14} /> Rutiner &amp; Närvaro</button>
-    </section>
-  );
-}
-
-function MenuItem({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
-  return (
-    <button onClick={onClick} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-secondary">
-      <span className="shrink-0 text-sand-deep">{icon}</span><span className="min-w-0 truncate">{label}</span>
-    </button>
-  );
-}
-
 /* ---------------- History (shared) ---------------- */
 function HistoryList({ log, today, range }: { log: LogEntry[]; today: string; range: 7 | 30 }) {
   const days = useMemo(() => {
@@ -816,13 +693,15 @@ function AmbitionCard({ p, onEdit, onPause, onResume }: {
 }
 
 /* ---------------- Hamburgermeny ---------------- */
-export type Tab = "ambitions" | "routines" | "archive" | "history" | "projects" | "settings";
+export type Tab = "ambitions" | "areas" | "routines" | "archive" | "history" | "projects" | "settings";
 function SideMenu(props: {
   data: AppData; today: string; initialTab: Tab | null; onClose: () => void; onNew: () => void; onOpen: (id: string) => void;
   onPause: (id: string) => void; onResume: (id: string) => void; onEdit: (id: string, patch: Partial<Project>) => void;
   onIdea: (t: string) => void; onRemoveIdea: (id: string) => void; onRemoveNote: (id: string) => void;
   onState: (s: AppState) => void; onPanic: () => void; onNudge: () => void; onReset: () => void;
   onSaveRoutine: (r: Routine) => void; onRemoveRoutine: (id: string) => void;
+  onAddArea: (name: string) => string; onRenameArea: (id: string, name: string) => void; onRemoveArea: (id: string) => void;
+  onMoveProject: (id: string, areaId: string | null) => void; onMoveRoutine: (id: string, areaId: string | null) => void;
 }) {
   const { data, today } = props;
   const [tab, setTab] = useState<Tab | null>(props.initialTab);
@@ -836,6 +715,7 @@ function SideMenu(props: {
   ].sort((a, b) => (a.date < b.date ? 1 : -1));
   const tabs: [Tab, string, React.ReactNode, number?][] = [
     ["ambitions", "Ambitionsöversikt", <Target size={16} />, data.projects.length],
+    ["areas", "Områden", <Layers size={16} />, data.areas.length],
     ["routines", "Rutiner & Närvaro", <Repeat size={16} />, data.routines.length],
     ["archive", "Idé- & Tankearkiv", <Lightbulb size={16} />, archive.length],
     ["history", "Senast gjort", <History size={16} />],
@@ -884,7 +764,9 @@ function SideMenu(props: {
             </div>
           )}
 
-          {tab === "routines" && <RoutinesPanel routines={data.routines} onSave={props.onSaveRoutine} onRemove={props.onRemoveRoutine} />}
+          {tab === "areas" && <AreasPanel data={data} onAdd={props.onAddArea} onRename={props.onRenameArea} onRemove={props.onRemoveArea} onMoveProject={props.onMoveProject} onMoveRoutine={props.onMoveRoutine} onOpen={props.onOpen} />}
+
+          {tab === "routines" && <RoutinesPanel routines={data.routines} areas={data.areas} onAddArea={props.onAddArea} onSave={props.onSaveRoutine} onRemove={props.onRemoveRoutine} />}
 
           {tab === "projects" && (
             <div className="grid gap-6">

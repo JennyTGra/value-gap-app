@@ -82,3 +82,40 @@ export function parseRoutineSteps(raw: string): string[] {
 export async function suggestRoutineStepsWithAI(name: string): Promise<string[]> {
   return parseRoutineSteps(await chat(ROUTINE_PROMPT, `Rutin: ${name}`));
 }
+
+/* ---------------- Strategic routine intake ---------------- */
+export const GUARDRAILS_PROMPT = `Du hjälper en person att formulera en hållbar strategi för en långsiktig satsning eller återkommande rutin. Utifrån personens egen beskrivning föreslår du 2–3 riktlinjer (principer att luta sig mot) och 2–3 tydliga No-Gos (saker personen medvetet avstår från). Varje rad är en kort, konkret mening på lugn, saklig svenska utan hejarop. Förslagen är utkast som personen själv ska skriva om. Svara ENBART med giltig JSON i formatet {"principles": string[], "noGos": string[]}`;
+
+export const STRATEGY_STEPS_PROMPT = `Du hjälper en person att dyka upp regelbundet för en långsiktig satsning. Utifrån personens beskrivning, riktlinjer och No-Gos föreslår du 3–4 konkreta steg som tillsammans utgör ett återkommande arbetspass, samt en återkommande "Om–Så"-trigger (en mening i formen "Om [situation], så [liten första handling]"). Stegen får ta den tid de behöver och får aldrig bryta mot personens No-Gos. Skriv på lugn, saklig svenska utan hejarop. Svara ENBART med giltig JSON i formatet {"steps": [{"title": string}], "trigger": string}`;
+
+const lines = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim()).slice(0, 3) : []);
+
+/** Parses drafted principles and No-Gos, at most three of each. Throws PlanError on bad shape. */
+export function parseGuardrails(raw: string): { principles: string[]; noGos: string[] } {
+  let j: unknown;
+  try { j = JSON.parse(raw); } catch { throw new PlanError("bad_response", "Svaret var inte giltig JSON."); }
+  const o = j as { principles?: unknown; noGos?: unknown };
+  const out = { principles: lines(o.principles), noGos: lines(o.noGos) };
+  if (!out.principles.length && !out.noGos.length) throw new PlanError("bad_response", "Svaret saknade riktlinjer.");
+  return out;
+}
+
+/** Parses proposed routine steps (without minute suffixes) and the Om–Så trigger. */
+export function parseStrategySteps(raw: string): { steps: string[]; trigger: string } {
+  let j: unknown;
+  try { j = JSON.parse(raw); } catch { throw new PlanError("bad_response", "Svaret var inte giltig JSON."); }
+  const o = j as { steps?: unknown; trigger?: unknown };
+  const steps = (Array.isArray(o.steps) ? o.steps : [])
+    .map((s: unknown) => (typeof s === "string" ? s : (s as { title?: unknown } | null)?.title))
+    .filter((t): t is string => typeof t === "string" && !!t.trim())
+    .slice(0, 4).map((t) => t.trim().replace(/^\d+[.)]\s*/, ""));
+  if (!steps.length) throw new PlanError("bad_response", "Svaret saknade steg.");
+  return { steps, trigger: typeof o.trigger === "string" ? o.trigger.trim() : "" };
+}
+
+export async function draftGuardrailsWithAI(context: string) {
+  return parseGuardrails(await chat(GUARDRAILS_PROMPT, context));
+}
+export async function proposeStrategyStepsWithAI(context: string) {
+  return parseStrategySteps(await chat(STRATEGY_STEPS_PROMPT, context));
+}

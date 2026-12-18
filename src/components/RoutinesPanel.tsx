@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Loader2, Pencil, Play, Plus, Sparkles, StickyNote, X } from "lucide-react";
+import { Compass, Loader2, Pencil, Plus, Sparkles, StickyNote, X } from "lucide-react";
+import AreaPicker from "@/components/AreaPicker";
+import StrategyIntake from "@/components/StrategyIntake";
 import { Button } from "@/components/ui/button";
 import { getOpenAIKey, suggestRoutineStepsWithAI } from "@/lib/openaiPlan";
-import { suggestRoutineSteps, uid, WEEKDAYS, type Routine } from "@/lib/valuegap";
+import { hasStrategy, suggestRoutineSteps, uid, WEEKDAYS, type Area, type Routine } from "@/lib/valuegap";
 
 const pill = (on: boolean) =>
   `rounded-full border px-4 py-2 text-sm transition ${on ? "border-primary bg-accent font-medium" : "bg-card hover:bg-secondary"}`;
@@ -39,57 +41,26 @@ export function StepNote({ note, label, onSave }: { note: string; label: string;
   );
 }
 
-/** Today's routines as small ambitions: progress, numbered steps, notes and one clear way to begin. */
-export function TodayRoutines({ routines, done, onToggle, onStart, onNote }: {
-  routines: Routine[]; done: string[]; onToggle: (stepId: string, title: string) => void;
-  onStart?: ((routineId: string) => void) | undefined; onNote: (routineId: string, stepId: string, note: string) => void;
-}) {
-  if (!routines.length) return null;
+/** The user's own guardrails, folded away until doubt creeps in. Read-only on purpose: no re-planning mid-session. */
+export function StrategyNote({ routine }: { routine: Routine }) {
+  if (!hasStrategy(routine)) return null;
+  const list = (title: string, items: string[] | undefined) => !!items?.length && (
+    <div><p className={eyebrow}>{title}</p><ul className="mt-2 list-disc space-y-1.5 pl-5 leading-relaxed">{items.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
+  );
   return (
-    <div className="mt-14">
-      <p className={eyebrow}>Dagens rutiner</p>
-      <div className={`mt-4 grid items-start gap-4 ${routines.length > 1 ? "sm:grid-cols-2" : ""}`}>
-        {routines.map((r) => {
-          const count = r.steps.filter((s) => done.includes(s.id)).length;
-          const next = r.steps.find((s) => !done.includes(s.id));
-          return (
-            <article key={r.id} aria-label={r.name} className="min-w-0 rounded-2xl border bg-card p-6 shadow-soft sm:p-7">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground">Rutin · {frequencyLabel(r)}</p>
-                  <h2 className="mt-1.5 font-serif text-xl leading-snug tracking-tight">{r.name}</h2>
-                </div>
-                <span className="shrink-0 rounded-full bg-secondary px-3 py-1 text-xs tabular-nums text-muted-foreground">{count} av {r.steps.length} steg</span>
-              </div>
-              <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-secondary">
-                <div className="h-full rounded-full bg-success transition-[width] duration-500" style={{ width: `${(count / r.steps.length) * 100}%` }} />
-              </div>
-              <ol className="mt-5 grid gap-3">
-                {r.steps.map((s, i) => {
-                  const on = done.includes(s.id);
-                  return (
-                    <li key={s.id} className={`rounded-xl border px-4 py-3 ${s.id === next?.id ? "border-sand-deep/30 bg-champagne/30" : "bg-background"}`}>
-                      <button role="checkbox" aria-checked={on} onClick={() => onToggle(s.id, s.title)} className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-3 text-left text-sm leading-snug">
-                        <span className={`grid h-5 w-5 place-items-center rounded-md border ${on ? "border-success bg-success text-success-foreground" : "bg-card"}`}>{on && <Check size={13} />}</span>
-                        <span className={on ? "text-muted-foreground line-through" : ""}><span className="mr-1.5 text-xs tabular-nums text-muted-foreground">{i + 1}.</span>{s.title}</span>
-                      </button>
-                      <div className="pl-8"><StepNote note={s.note ?? ""} label={s.title} onSave={(n) => onNote(r.id, s.id, n)} /></div>
-                    </li>
-                  );
-                })}
-              </ol>
-              {!next
-                ? <p className="mt-5 text-sm text-muted-foreground">Klar för idag. Fint gjort.</p>
-                : onStart && <Button className="mt-6 w-full" onClick={() => onStart(r.id)}><Play /> {count ? "Fortsätt rutin" : "Påbörja rutin"}</Button>}
-            </article>
-          );
-        })}
+    <details className="rounded-xl border bg-background px-4 py-3 text-left text-sm">
+      <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Min strategi &amp; No-Gos</summary>
+      <div className="mt-4 grid gap-5 pb-1">
+        {routine.trigger && <p className="rounded-lg bg-champagne/40 px-3 py-2 leading-relaxed">{routine.trigger}</p>}
+        {list("Riktlinjer", routine.principles)}
+        {list("No-Gos", routine.noGos)}
       </div>
-    </div>
+    </details>
   );
 }
 
-function Editor({ initial, onSave, onCancel }: { initial: Routine | null; onSave: (r: Routine) => void; onCancel: () => void }) {
+function Editor({ initial, areas, onAddArea, onSave, onCancel }: { initial: Routine | null; areas: Area[]; onAddArea: (name: string) => string; onSave: (r: Routine) => void; onCancel: () => void }) {
+  const [areaId, setAreaId] = useState<string | null>(initial?.areaId ?? null);
   const [name, setName] = useState(initial?.name ?? "");
   const [some, setSome] = useState((initial?.days.length ?? 0) > 0);
   const [days, setDays] = useState<number[]>(initial?.days ?? []);
@@ -113,6 +84,7 @@ function Editor({ initial, onSave, onCancel }: { initial: Routine | null; onSave
     if (!name.trim()) { setHint("Ge rutinen ett namn, så sparar vi den."); return; }
     if (some && !days.length) { setHint("Välj minst en dag, eller välj Upprepa varje dag."); return; }
     onSave({
+      ...(initial ?? {}), areaId: areaId ?? undefined,
       id: initial?.id ?? uid(), name: name.trim(), days: some ? days : [], createdAt: initial?.createdAt ?? new Date().toISOString(),
       steps: [...steps, ...(own.trim() ? [{ id: uid(), title: own }] : [])].map((s) => ({ ...s, title: s.title.trim() })).filter((s) => s.title),
     });
@@ -140,6 +112,9 @@ function Editor({ initial, onSave, onCancel }: { initial: Routine | null; onSave
             })}
           </div>
         )}
+
+        <p className="mt-9 text-lg font-medium">Område (valfritt)</p>
+        <div className="mt-3"><AreaPicker areas={areas} value={areaId} onChange={setAreaId} onCreate={onAddArea} /></div>
 
         <p className="mt-9 text-lg font-medium">Steg i rutinen</p>
         <p className="mt-1 text-sm text-muted-foreground">Stegen får ta den tid de behöver.</p>
@@ -173,8 +148,9 @@ function Editor({ initial, onSave, onCancel }: { initial: Routine | null; onSave
   );
 }
 
-export default function RoutinesPanel({ routines, onSave, onRemove }: { routines: Routine[]; onSave: (r: Routine) => void; onRemove: (id: string) => void }) {
+export default function RoutinesPanel({ routines, areas, onAddArea, onSave, onRemove }: { routines: Routine[]; areas: Area[]; onAddArea: (name: string) => string; onSave: (r: Routine) => void; onRemove: (id: string) => void }) {
   const [editing, setEditing] = useState<string | "new" | null>(null);
+  const [strategy, setStrategy] = useState<string | "new" | null>(null);
   const initial = routines.find((r) => r.id === editing) ?? null;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -188,12 +164,19 @@ export default function RoutinesPanel({ routines, onSave, onRemove }: { routines
               <button aria-label={`Ta bort ${r.name}`} className="hover:text-foreground" onClick={() => onRemove(r.id)}><X size={14} /></button>
             </span>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">{frequencyLabel(r)} · {r.steps.length} steg</p>
+          <p className="mt-1 text-xs text-muted-foreground">{[areas.find((a) => a.id === r.areaId)?.name, frequencyLabel(r), `${r.steps.length} steg`].filter(Boolean).join(" · ")}</p>
           {r.steps.length > 0 && <ol className="mt-4 list-decimal space-y-1.5 pl-5 leading-relaxed text-muted-foreground">{r.steps.map((s) => <li key={s.id}>{s.title}</li>)}</ol>}
+          <div className="mt-4"><StrategyNote routine={r} /></div>
+          <button className="mt-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setStrategy(r.id)}><Compass size={12} /> {hasStrategy(r) ? "Se över strategin" : "Lägg till strategi & No-Gos"}</button>
         </div>
       ))}
-      <Button variant="outline" className="justify-self-start" onClick={() => setEditing("new")}><Plus /> Ny rutin</Button>
-      {editing && <Editor key={editing} initial={initial} onCancel={() => setEditing(null)} onSave={(x) => { onSave(x); setEditing(null); }} />}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => setEditing("new")}><Plus /> Ny rutin</Button>
+        <Button onClick={() => setStrategy("new")}><Compass /> Ny strategisk rutin</Button>
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">En strategisk rutin passar långsiktiga satsningar, som att skriva en bok eller bygga en app: du sätter syfte, dagar, riktlinjer och No-Gos.</p>
+      {strategy && <StrategyIntake key={strategy} initial={routines.find((r) => r.id === strategy) ?? null} areas={areas} onAddArea={onAddArea} onCancel={() => setStrategy(null)} onSave={(x) => { onSave(x); setStrategy(null); }} />}
+      {editing && <Editor key={editing} areas={areas} onAddArea={onAddArea} initial={initial} onCancel={() => setEditing(null)} onSave={(x) => { onSave(x); setEditing(null); }} />}
     </div>
   );
 }

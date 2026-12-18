@@ -1,7 +1,7 @@
 import { db, type Ambition, type DbPhase, type MicroStep, type Note, type HistoryEntry } from "./db";
 import { emptyData, STORAGE_KEY, type AppData, type Project } from "./valuegap";
 
-const META_KEYS = ["activeId", "appState", "scratchpad", "snoozeUntil", "lastOpenDate", "focusTaskId", "completionProjectId", "routines", "sessions", "routineDone"] as const;
+const META_KEYS = ["activeId", "appState", "scratchpad", "snoozeUntil", "lastOpenDate", "focusTaskId", "completionProjectId", "routines", "sessions", "routineDone", "areas"] as const;
 
 /** Load app data from IndexedDB; on first run, migrate from the old localStorage blob. */
 export async function loadAppData(): Promise<AppData> {
@@ -28,7 +28,7 @@ export async function loadAppData(): Promise<AppData> {
     .map((a) => ({
       id: a.id, title: a.title, dump: a.dump, start: a.start ?? 0, horizon: a.horizon ?? 1,
       modular: a.modular ?? true, paused: a.paused, createdAt: a.createdAt,
-      deadline: a.deadline, budget: a.budget, context: a.context,
+      deadline: a.deadline, budget: a.budget, context: a.context, areaId: a.areaId, priority: a.priority,
       phases: phases.filter((p) => p.ambitionId === a.id).sort((x, y) => x.order - y.order).map((p) => ({
         id: p.id, title: p.title,
         tasks: steps.filter((s) => s.phaseId === p.id).sort((x, y) => x.order - y.order).map((s) => ({
@@ -51,6 +51,7 @@ export async function loadAppData(): Promise<AppData> {
     routines: (m["routines"] as AppData["routines"]) ?? [],
     sessions: (m["sessions"] as AppData["sessions"]) ?? [],
     routineDone: (m["routineDone"] as AppData["routineDone"]) ?? emptyData.routineDone,
+    areas: (m["areas"] as AppData["areas"]) ?? [],
     historyLog: history.map((h) => ({ date: h.date, status: h.status, taskName: h.taskName, ambitionId: h.ambitionId })),
     ideas: notes.filter((n) => n.kind === "idea").sort(byOrder).map((n) => ({ id: n.id, text: n.text, date: n.date })),
     scratchpadBank: notes.filter((n) => n.kind === "note").sort(byOrder).map((n) => ({ id: n.id, text: n.text, date: n.date, project: n.project, ambitionId: n.ambitionId })),
@@ -65,7 +66,7 @@ export async function saveAppData(d: AppData): Promise<void> {
   d.projects.forEach((p, pi) => {
     ambitions.push({
       id: p.id, title: p.title, dump: p.dump, context: p.context, deadline: p.deadline, budget: p.budget,
-      paused: p.paused, createdAt: p.createdAt, start: p.start, horizon: p.horizon, modular: p.modular, order: pi,
+      paused: p.paused, createdAt: p.createdAt, start: p.start, horizon: p.horizon, modular: p.modular, order: pi, areaId: p.areaId, priority: p.priority,
     });
     p.phases.forEach((ph, i) => {
       phases.push({ id: ph.id, ambitionId: p.id, title: ph.title, order: i });

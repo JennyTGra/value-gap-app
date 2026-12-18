@@ -14,6 +14,8 @@ export type Project = {
   deadline?: string | null;
   budget?: string | undefined;
   context?: string;
+  areaId?: string | undefined;
+  priority?: number | undefined; // 1–10 from the intake
 };
 
 export type AppState = "INTAKE" | "GATEWAY" | "ACTIVE_FOCUS" | "COMPLETION_REST";
@@ -21,7 +23,14 @@ export type LogStatus = "COMPLETED" | "OTHER_PRIORITIES" | "RECOVERY";
 export type LogEntry = { date: string; status: LogStatus; taskName?: string; ambitionId?: string | undefined };
 
 /** days: empty = every day, otherwise weekday indexes with 0 = Monday … 6 = Sunday. */
-export type Routine = { id: string; name: string; days: number[]; steps: { id: string; title: string; note?: string }[]; createdAt: string };
+export type Routine = {
+  id: string; name: string; days: number[]; steps: { id: string; title: string; note?: string }[]; createdAt: string;
+  areaId?: string | undefined;
+  /** Strategy written in the strategic intake; every line was approved by the user. */
+  purpose?: string | undefined; milestone?: string | undefined;
+  principles?: string[] | undefined; noGos?: string[] | undefined; trigger?: string | undefined;
+};
+export type Area = { id: string; name: string };
 export type SessionLog = { id: string; date: string; title: string; minutes: number; items: string[]; ambitionId?: string | undefined };
 
 export type AppData = {
@@ -39,6 +48,7 @@ export type AppData = {
   routines: Routine[];
   sessions: SessionLog[];
   routineDone: { date: string; ids: string[] };
+  areas: Area[];
 };
 
 export const STORAGE_KEY = "valuegap.v2";
@@ -58,6 +68,7 @@ export const emptyData: AppData = {
   routines: [],
   sessions: [],
   routineDone: { date: "", ids: [] },
+  areas: [],
 };
 
 export const QUESTIONS = {
@@ -326,4 +337,91 @@ export function suggestRoutineSteps(name: string): string[] {
     "Gör det i din egen takt, utan att putsa",
     "Skriv en rad om hur det gick och stäng",
   ];
+}
+
+/* ---------------- Areas & today's 2-second choice ---------------- */
+const isActive = (p: Project) => !p.paused && currentPhaseIndex(p) < p.phases.length;
+
+/** The 1–10 priority from the intake; older projects only carry it inside their context line. */
+export function priorityOf(p: Project): number | null {
+  if (typeof p.priority === "number") return p.priority;
+  const m = /Prioritet:\s*(\d+)\s*\/\s*10/.exec(p.context ?? "");
+  return m?.[1] ? Number(m[1]) : null;
+}
+
+export function daysLeft(deadline: string | null | undefined, today: string): number | null {
+  if (!deadline) return null;
+  const ms = Date.parse(deadline.slice(0, 10) + "T12:00:00Z") - Date.parse(today + "T12:00:00Z");
+  return Number.isFinite(ms) ? Math.round(ms / 86400000) : null;
+}
+
+/** The quiet line on a project card. A passed date is simply left out: nothing is ever "late". */
+export function projectMeta(p: Project, today: string): string {
+  const priority = priorityOf(p);
+  const left = daysLeft(p.deadline, today);
+  const parts = [priority !== null ? `Prioritet ${priority}/10` : `Fas ${Math.min(currentPhaseIndex(p) + 1, p.phases.length)} av ${p.phases.length}`];
+  if (left !== null && left >= 0) parts.push(left === 0 ? "Måldatum idag" : left === 1 ? "1 dag kvar" : `${left} dagar kvar`);
+  return parts.join(" · ");
+}
+
+export type TodayOption = { id: string; kind: "project" | "routine"; title: string; area?: string | undefined; meta: string };
+export const TODAY_LIMIT = 4;
+
+/**
+ * Today's 2-second choice: at most four cards. Projects come in order of priority, then nearest date;
+ * routines are those due today that still have an open step. The rest waits behind "more".
+ */
+export function todayOptions(d: Pick<AppData, "projects" | "routines" | "routineDone" | "areas">, today: string): { shown: TodayOption[]; more: TodayOption[] } {
+  const area = (id: string | undefined) => d.areas.find((a) => a.id === id)?.name;
+  const done = d.routineDone.date === today ? d.routineDone.ids : [];
+  const far = Number.MAX_SAFE_INTEGER;
+  const projects = d.projects.filter(isActive)
+    .map((p, i) => ({ p, i, priority: priorityOf(p) ?? 5, left: daysLeft(p.deadline, today) ?? far }))
+    .sort((a, b) => b.priority - a.priority || a.left - b.left || a.i - b.i)
+    .map(({ p }): TodayOption => ({ id: p.id, kind: "project", title: p.title, area: area(p.areaId), meta: projectMeta(p, today) }));
+  const routines = routinesDue(d.routines, today).filter((r) => r.steps.some((s) => !done.includes(s.id)))
+    .map((r): TodayOption => ({ id: routineTrackId(r.id), kind: "routine", title: r.name, area: area(r.areaId), meta: "Rutin · Idag" }));
+  const routineSlots = Math.min(routines.length, Math.max(TODAY_LIMIT - projects.length, 2));
+  const projectSlots = Math.min(projects.length, TODAY_LIMIT - routineSlots);
+  return {
+    shown: [...projects.slice(0, projectSlots), ...routines.slice(0, routineSlots)],
+    more: [...projects.slice(projectSlots), ...routines.slice(routineSlots)],
+  };
+}
+
+/** A chosen routine reveals at most its two next open steps. */
+export function routineChoices(r: Routine, done: string[]) {
+  return r.steps.filter((s) => !done.includes(s.id)).slice(0, 2);
+}
+
+/** What one area holds (null = everything without an area). Finished projects rest in the archive. */
+export function areaContents(d: Pick<AppData, "projects" | "routines" | "areas">, areaId: string | null) {
+  const known = (id: string | undefined) => !!id && d.areas.some((a) => a.id === id);
+  const inArea = (x: { areaId?: string | undefined }) => (areaId === null ? !known(x.areaId) : x.areaId === areaId);
+  const projects = d.projects.filter(inArea);
+  const finished = (p: Project) => currentPhaseIndex(p) >= p.phases.length;
+  return { active: projects.filter((p) => !finished(p)), archived: projects.filter(finished), routines: d.routines.filter(inArea) };
+}
+
+/** Removing an area never removes what was in it: projects and routines simply lose the label. */
+export function removeArea(d: AppData, areaId: string): AppData {
+  const free = <T extends { areaId?: string | undefined }>(x: T): T => {
+    if (x.areaId !== areaId) return x;
+    const { areaId: _gone, ...rest } = x;
+    return rest as T;
+  };
+  return { ...d, areas: d.areas.filter((a) => a.id !== areaId), projects: d.projects.map(free), routines: d.routines.map(free) };
+}
+
+export const hasStrategy = (r: Routine) => !!(r.principles?.length || r.noGos?.length || r.trigger);
+
+/** Built-in drafts for the strategic intake when no AI key is saved. They are starting points to rewrite. */
+export function draftGuardrails(): { principles: string[]; noGos: string[] } {
+  return {
+    principles: ["Dyk upp på de valda dagarna, även när passet blir kort", "Gör först det som för arbetet framåt", "Bra nog och delat går före perfekt och osynligt"],
+    noGos: ["Inget putsande på detaljer innan kärnan är klar", "Inga nya sidospår mitt i ett pass – de skrivs ner i idéarkivet"],
+  };
+}
+export function draftTrigger(firstStep: string) {
+  return firstStep.trim() ? `Om jag öppnar datorn på en av mina dagar, så börjar jag med: ${firstStep.trim()}` : "Om jag öppnar datorn på en av mina dagar, så börjar jag med första steget i rutinen";
 }
