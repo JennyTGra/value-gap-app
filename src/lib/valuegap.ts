@@ -1,6 +1,9 @@
 export type Task = { id: string; title: string; minutes: number; done?: boolean; doneAt?: string; deferUntil?: string; started?: boolean; resumeNote?: string };
 export type Phase = { id: string; title: string; tasks: Task[] };
 
+/** A work tool: a web page or an app address such as obsidian://… */
+export type ResourceLink = { id: string; title: string; url: string };
+
 export type Project = {
   id: string;
   title: string;
@@ -16,6 +19,8 @@ export type Project = {
   context?: string;
   areaId?: string | undefined;
   priority?: number | undefined; // 1–10 from the intake
+  links?: ResourceLink[] | undefined;
+  autoOpenLinks?: boolean | undefined; // off only when the user switched it off
 };
 
 export type AppState = "INTAKE" | "GATEWAY" | "ACTIVE_FOCUS" | "COMPLETION_REST";
@@ -26,6 +31,7 @@ export type LogEntry = { date: string; status: LogStatus; taskName?: string; amb
 export type Routine = {
   id: string; name: string; days: number[]; steps: { id: string; title: string; note?: string }[]; createdAt: string;
   areaId?: string | undefined;
+  links?: ResourceLink[] | undefined; autoOpenLinks?: boolean | undefined;
   /** Strategy written in the strategic intake; every line was approved by the user. */
   purpose?: string | undefined; milestone?: string | undefined;
   principles?: string[] | undefined; noGos?: string[] | undefined; trigger?: string | undefined;
@@ -424,4 +430,49 @@ export function draftGuardrails(): { principles: string[]; noGos: string[] } {
 }
 export function draftTrigger(firstStep: string) {
   return firstStep.trim() ? `Om jag öppnar datorn på en av mina dagar, så börjar jag med: ${firstStep.trim()}` : "Om jag öppnar datorn på en av mina dagar, så börjar jag med första steget i rutinen";
+}
+
+/* ---------- Work tools: the apps and pages a project or routine uses ---------- */
+const UNSAFE_SCHEMES = ["javascript", "data", "vbscript", "blob", "file", "about"];
+const KNOWN_SITES: [RegExp, string][] = [
+  [/(^|\.)notion\.(so|site|com)$/, "Notion"], [/(^|\.)figma\.com$/, "Figma"], [/(^|\.)github\.com$/, "GitHub"],
+  [/^docs\.google\.com$/, "Google Docs"], [/^drive\.google\.com$/, "Google Drive"], [/(^|\.)miro\.com$/, "Miro"],
+  [/(^|\.)canva\.com$/, "Canva"], [/(^|\.)linear\.app$/, "Linear"], [/(^|\.)trello\.com$/, "Trello"],
+];
+// "example.com:8080" is a port, not an app address.
+const schemeOf = (url: string) => /^([a-z][a-z0-9+.-]+):(?!\d+(\/|$))/i.exec(url)?.[1]?.toLowerCase() ?? null;
+
+export const isWebLink = (url: string) => { const s = schemeOf(url); return s === "http" || s === "https"; };
+
+/** Turn what the user pasted into an address that can be opened, or null when it is not one. */
+export function normalizeLink(raw: string): string | null {
+  const text = raw.trim();
+  if (!text) return null;
+  const s = schemeOf(text);
+  if (s) return UNSAFE_SCHEMES.includes(s) ? null : text.replace(/ /g, "%20");
+  return /^[\w-]+(\.[\w-]+)+([/?#:]\S*)?$/.test(text) ? `https://${text}` : null;
+}
+
+/** A calm default name for a link: the tool when we know it, otherwise the site. */
+export function linkLabel(url: string): string {
+  const s = schemeOf(url);
+  if (!s) return "Länk";
+  if (s !== "http" && s !== "https") return s.charAt(0).toUpperCase() + s.slice(1);
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    return KNOWN_SITES.find(([re]) => re.test(host))?.[1] ?? host;
+  } catch { return "Länk"; }
+}
+
+/** Keep only links that can be opened, each with a name. */
+export function cleanLinks(links: ResourceLink[] | undefined): ResourceLink[] {
+  return (links ?? []).flatMap((l) => {
+    const url = normalizeLink(l.url);
+    return url ? [{ id: l.id, title: l.title.trim() || linkLabel(url), url }] : [];
+  });
+}
+
+/** The links to open when a step or session starts: all of them, unless the user switched that off. */
+export function linksToOpen(x: { links?: ResourceLink[] | undefined; autoOpenLinks?: boolean | undefined } | undefined): ResourceLink[] {
+  return x && x.autoOpenLinks !== false ? cleanLinks(x.links) : [];
 }

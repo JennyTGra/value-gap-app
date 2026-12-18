@@ -9,3 +9,5 @@
 - [x] Avslut: viloskärm, tid i loggen, rutiner som små ambitioner med anteckningar.
 - [x] Områden, Dagens 2-sekundersval, strategisk rutin med godkännande och "Min strategi & No-Gos".
 - [x] Platt redaktionell stil: inga skuggor, ockra för etiketter och siffror, lättare rubriker, kort i par.
+- [x] Arbetsverktyg & länkar på projekt och rutiner, med automatisk öppning vid start; bakgrund #FAF9F9.
+- [ ] Logga steg till Notion och Obsidian (väntar på att användaren väljer upplägg).

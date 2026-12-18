@@ -190,3 +190,30 @@ describe("areas and today's 2-second choice", () => {
     expect(d.routines[0]!.areaId).toBeUndefined();
   });
 });
+
+import { cleanLinks, linkLabel, linksToOpen, normalizeLink } from "./valuegap";
+
+describe("work tools on projects and routines", () => {
+  it("accepts web addresses and app addresses such as obsidian://", () => {
+    expect(normalizeLink(" https://notion.so/sida ")).toBe("https://notion.so/sida");
+    expect(normalizeLink("obsidian://open?vault=Mitt valv&file=Projekt X")).toBe("obsidian://open?vault=Mitt%20valv&file=Projekt%20X");
+    expect(normalizeLink("notion.so/sida")).toBe("https://notion.so/sida");
+  });
+  it("turns away text that is not a link, and addresses that run code", () => {
+    expect(normalizeLink("min anteckning")).toBeNull();
+    expect(normalizeLink("")).toBeNull();
+    expect(normalizeLink("javascript:alert(1)")).toBeNull();
+  });
+  it("names a link after its tool, otherwise after the site", () => {
+    expect(linkLabel("obsidian://open?vault=A")).toBe("Obsidian");
+    expect(linkLabel("https://www.notion.so/x")).toBe("Notion");
+    expect(linkLabel("https://www.example.se/x")).toBe("example.se");
+  });
+  it("opens every tool when you begin, unless that is switched off", () => {
+    const links = [{ id: "1", title: "", url: "notion.so/x" }, { id: "2", title: "Valv", url: "obsidian://open?vault=A" }, { id: "3", title: "Trasig", url: "inte en länk" }];
+    expect(linksToOpen({ links }).map((l) => l.title)).toEqual(["Notion", "Valv"]);
+    expect(linksToOpen({ links, autoOpenLinks: false })).toEqual([]);
+    expect(linksToOpen(undefined)).toEqual([]);
+    expect(cleanLinks(links)).toHaveLength(2);
+  });
+});

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowRight, ArrowUpDown, CalendarArrowUp, Check, Clock, Leaf, Pause, Pencil, Play, Plus, Repeat, Sun, Target, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StepNote, StrategyNote } from "@/components/RoutinesPanel";
+import { LinkBar } from "@/components/LinksEditor";
 import { doneRoutineIds, routineChoices, routinesDue, routineTrackId, todaysChoices, type AppData, type TodayOption } from "@/lib/valuegap";
 
 const card = "rounded-xl border bg-card";
@@ -116,6 +117,7 @@ export default function TodayChoice(props: Props) {
             <span>{chosen.meta}{routine ? ` · ${routine.steps.length - routine.steps.filter((s) => !done.includes(s.id)).length} av ${routine.steps.length} steg` : ""}</span>
             {project && <button className="inline-flex items-center gap-1 underline underline-offset-4 hover:text-foreground" onClick={() => props.onOverview(project.id)}><Target size={12} /> Ambitionsöversikt</button>}
           </p>
+          <LinkBar links={(project ?? routine)?.links} className="mt-5" />
 
           {project && (
             <>

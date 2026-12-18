@@ -2,10 +2,11 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Compass, Loader2, Pencil, Plus, Sparkles, StickyNote, X } from "lucide-react";
 import AreaPicker from "@/components/AreaPicker";
+import LinksEditor, { LinkBar } from "@/components/LinksEditor";
 import StrategyIntake from "@/components/StrategyIntake";
 import { Button } from "@/components/ui/button";
 import { getOpenAIKey, suggestRoutineStepsWithAI } from "@/lib/openaiPlan";
-import { hasStrategy, suggestRoutineSteps, uid, WEEKDAYS, type Area, type Routine } from "@/lib/valuegap";
+import { cleanLinks, hasStrategy, suggestRoutineSteps, uid, WEEKDAYS, type Area, type Routine } from "@/lib/valuegap";
 
 const pill = (on: boolean) =>
   `rounded-full border px-4 py-2 text-sm transition ${on ? "border-primary bg-accent font-medium" : "bg-card hover:bg-secondary"}`;
@@ -62,6 +63,8 @@ export function StrategyNote({ routine }: { routine: Routine }) {
 function Editor({ initial, areas, onAddArea, onSave, onCancel }: { initial: Routine | null; areas: Area[]; onAddArea: (name: string) => string; onSave: (r: Routine) => void; onCancel: () => void }) {
   const [areaId, setAreaId] = useState<string | null>(initial?.areaId ?? null);
   const [name, setName] = useState(initial?.name ?? "");
+  const [links, setLinks] = useState(initial?.links ?? []);
+  const [autoOpen, setAutoOpen] = useState(initial?.autoOpenLinks !== false);
   const [some, setSome] = useState((initial?.days.length ?? 0) > 0);
   const [days, setDays] = useState<number[]>(initial?.days ?? []);
   const [steps, setSteps] = useState(initial?.steps ?? []);
@@ -84,7 +87,7 @@ function Editor({ initial, areas, onAddArea, onSave, onCancel }: { initial: Rout
     if (!name.trim()) { setHint("Ge rutinen ett namn, så sparar vi den."); return; }
     if (some && !days.length) { setHint("Välj minst en dag, eller välj Upprepa varje dag."); return; }
     onSave({
-      ...(initial ?? {}), areaId: areaId ?? undefined,
+      ...(initial ?? {}), areaId: areaId ?? undefined, links: cleanLinks(links), autoOpenLinks: autoOpen,
       id: initial?.id ?? uid(), name: name.trim(), days: some ? days : [], createdAt: initial?.createdAt ?? new Date().toISOString(),
       steps: [...steps, ...(own.trim() ? [{ id: uid(), title: own }] : [])].map((s) => ({ ...s, title: s.title.trim() })).filter((s) => s.title),
     });
@@ -115,6 +118,10 @@ function Editor({ initial, areas, onAddArea, onSave, onCancel }: { initial: Rout
 
         <p className="mt-9 text-lg font-medium">Område (valfritt)</p>
         <div className="mt-3"><AreaPicker areas={areas} value={areaId} onChange={setAreaId} onCreate={onAddArea} /></div>
+
+        <p className="mt-9 text-lg font-medium">Arbetsverktyg &amp; länkar (valfritt)</p>
+        <p className="mt-1 text-sm text-muted-foreground">Appar och sidor du använder i rutinen, t.ex. en anteckning i Obsidian.</p>
+        <div className="mt-3"><LinksEditor links={links} onChange={setLinks} auto={autoOpen} onAuto={setAutoOpen} /></div>
 
         <p className="mt-9 text-lg font-medium">Steg i rutinen</p>
         <p className="mt-1 text-sm text-muted-foreground">Stegen får ta den tid de behöver.</p>
@@ -166,6 +173,7 @@ export default function RoutinesPanel({ routines, areas, onAddArea, onSave, onRe
           </div>
           <p className="mt-1 text-xs text-muted-foreground">{[areas.find((a) => a.id === r.areaId)?.name, frequencyLabel(r), `${r.steps.length} steg`].filter(Boolean).join(" · ")}</p>
           {r.steps.length > 0 && <ol className="mt-4 list-decimal space-y-1.5 pl-5 leading-relaxed text-muted-foreground">{r.steps.map((s) => <li key={s.id}>{s.title}</li>)}</ol>}
+          <LinkBar links={r.links} className="mt-4" />
           <div className="mt-4"><StrategyNote routine={r} /></div>
           <button className="mt-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setStrategy(r.id)}><Compass size={12} /> {hasStrategy(r) ? "Se över strategin" : "Lägg till strategi & No-Gos"}</button>
         </div>

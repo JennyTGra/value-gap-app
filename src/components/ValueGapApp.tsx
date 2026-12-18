@@ -12,6 +12,8 @@ import RoutinesPanel from "@/components/RoutinesPanel";
 import TodayChoice from "@/components/TodayChoice";
 import AreasPanel from "@/components/AreasPanel";
 import AreaPicker from "@/components/AreaPicker";
+import LinksEditor from "@/components/LinksEditor";
+import { openLinks } from "@/lib/links";
 import { generatePlanWithOpenAI, PlanError } from "@/lib/openaiPlan";
 import { Loader2 } from "lucide-react";
 import {
@@ -24,7 +26,7 @@ import {
   emptyData, generatePlan, todaysChoices, shouldTriggerPanic,
   todayKey, addDays, closeDays, openingView, currentPhaseIndex, uid, parkTask, addReflection,
   type Routine, completeTask, reopenTask, toggleRoutineStep, closeSession, routinesDue, doneRoutineIds, sessionTracks, routineTrackId, swapTasks, setRoutineStepNote,
-  type Area, todayOptions, removeArea,
+  type Area, todayOptions, removeArea, type ResourceLink, cleanLinks, linksToOpen,
 } from "@/lib/valuegap";
 
 const card = "rounded-xl border bg-card";
@@ -53,6 +55,7 @@ export default function ValueGapApp() {
   const [overviewId, setOverviewId] = useState<string | null>(null);
   const [session, setSession] = useState<{ track: string | null; resume: boolean } | null>(null);
   const [pendingSession, setPendingSession] = useState<string | null>(null);
+  const [heldLinks, setHeldLinks] = useState(0);
   const today = todayKey(new Date(now));
 
   useEffect(() => {
@@ -117,6 +120,8 @@ export default function ValueGapApp() {
 
   const startTask = (id: string, ambitionId: string) => {
     setOverviewId(null); setSelected(id); setLoopClosed(false);
+    // Opened straight from the click, so the browser lets the tools through.
+    setHeldLinks(openLinks(linksToOpen(data.projects.find((p) => p.id === ambitionId))));
     setData((d) => ({ ...d, activeId: ambitionId, focusTaskId: id, appState: "ACTIVE_FOCUS", projects: d.projects.map((p) => p.id === ambitionId ? { ...p, paused: false } : p) }));
   };
   const resume = project?.phases.flatMap((ph) => ph.tasks).find((t) => t.started && !t.done);
@@ -217,7 +222,7 @@ export default function ValueGapApp() {
             canCancel={data.projects.length > 0 || data.routines.length > 0}
             onCancel={() => go("GATEWAY")}
             onIdea={addIdea}
-            onApprove={(p, focus) => { const first = p.phases[0]?.tasks[0]; setSelected(focus ? first?.id ?? null : null); setData((d) => ({ ...d, projects: [...d.projects, p], activeId: p.id, focusTaskId: focus ? first?.id ?? null : null, appState: focus ? "ACTIVE_FOCUS" : "GATEWAY" })); }}
+            onApprove={(p, focus) => { const first = p.phases[0]?.tasks[0]; if (focus) setHeldLinks(openLinks(linksToOpen(p))); setSelected(focus ? first?.id ?? null : null); setData((d) => ({ ...d, projects: [...d.projects, p], activeId: p.id, focusTaskId: focus ? first?.id ?? null : null, appState: focus ? "ACTIVE_FOCUS" : "GATEWAY" })); }}
           />
         )}
         {!session && !overviewProject && data.appState === "GATEWAY" && (
@@ -243,7 +248,7 @@ export default function ValueGapApp() {
         )}
         {!session && !overviewProject && data.appState === "ACTIVE_FOCUS" && current && (
           <FocusSession key={current.id}
-            task={current} projectTitle={currentProject?.title ?? ""} scratch={data.scratchpad}
+            task={current} projectTitle={currentProject?.title ?? ""} links={currentProject?.links} heldLinks={heldLinks} scratch={data.scratchpad}
             setScratch={(s) => setData((d) => ({ ...d, scratchpad: s }))}
             onSave={() => setData((d) => d.scratchpad.trim() ? ({
               ...d, scratchpad: "",
@@ -306,6 +311,8 @@ export default function ValueGapApp() {
 /* ---------------- Screen 1: Intake ---------------- */
 function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea }: { onApprove: (p: Project, focus: boolean) => void; canCancel: boolean; onCancel: () => void; onIdea: (t: string) => void; areas: Area[]; onAddArea: (name: string) => string }) {
   const [areaId, setAreaId] = useState<string | null>(null);
+  const [links, setLinks] = useState<ResourceLink[]>([]);
+  const [autoOpen, setAutoOpen] = useState(true);
   const [step, setStep] = useState<"dump" | "domain" | "q" | "context" | "plan">("dump");
   const [dump, setDump] = useState("");
   const [domain, setDomain] = useState<number | null>(null);
@@ -345,7 +352,7 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea }: { 
       setAiLoading(false);
     }
     phases = phases.map((ph, i) => i === 0 && ph.tasks[0] ? { ...ph, tasks: [{ ...ph.tasks[0], title: micro.trim(), minutes: 5 }, ...ph.tasks.slice(1)] } : ph);
-    setPlan({ ...base, title, phases, deadline: deadline || null, context, ...(priority !== null ? { priority } : {}), ...(areaId ? { areaId } : {}) });
+    setPlan({ ...base, title, phases, deadline: deadline || null, context, ...(priority !== null ? { priority } : {}), ...(areaId ? { areaId } : {}), links: cleanLinks(links), autoOpenLinks: autoOpen });
     setStep("plan");
   };
   const DRIVES = [
@@ -389,6 +396,9 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea }: { 
         <p className="mt-8 text-sm font-medium">Område (valfritt)</p>
         <p className="mt-1 text-sm text-muted-foreground">Samla projektet med annat som hör ihop, t.ex. Studier.</p>
         <div className="mt-3"><AreaPicker areas={areas} value={areaId} onChange={setAreaId} onCreate={onAddArea} /></div>
+        <p className="mt-8 text-sm font-medium">Arbetsverktyg &amp; länkar (valfritt)</p>
+        <p className="mt-1 text-sm text-muted-foreground">Appar och sidor du använder i projektet, t.ex. en sida i Notion eller en anteckning i Obsidian.</p>
+        <div className="mt-3"><LinksEditor links={links} onChange={setLinks} auto={autoOpen} onAuto={setAutoOpen} /></div>
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
           {canCancel ? <button className="text-sm text-muted-foreground" onClick={onCancel}>Avbryt</button> : <span />}
           <button className={btnPrimary} disabled={dump.trim().length < 3} onClick={() => setStep("domain")}>

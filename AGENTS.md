@@ -18,3 +18,4 @@
 - Keep countdown rules (end timestamp, pause, resume) in `src/lib/timer.ts` and store running focus and work-session timers in localStorage there; a timer must survive navigation and reload without entering the app-data sync.
 - Edit phases and steps through the shared `PhaseEditor` in both the plan creator and the ambition overview; one editor keeps delete, add and growing text fields identical.
 - Rank and cap today's cards with `todayOptions` and keep area rules in valuegap helpers, with areas stored as a meta row and `areaId` on projects and routines; the daily view stays a pure render of tested rules.
+- Keep link rules (what counts as a link, its default name, which links open at start) in valuegap helpers and the browser opening in `src/lib/links.ts`, shown and edited through `LinksEditor`/`LinkBar`; opening must run inside the click handler or browsers hold it back.

@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Check, Clock, Pencil, Plus } from "lucide-react";
 import PhaseEditor, { cleanPhases, phaseLabel } from "@/components/PhaseEditor";
-import { addDays, currentPhaseIndex, todaysChoices, type AppData, type Project, type Phase } from "@/lib/valuegap";
+import LinksEditor, { LinkBar } from "@/components/LinksEditor";
+import { addDays, cleanLinks, currentPhaseIndex, todaysChoices, type AppData, type Project, type Phase } from "@/lib/valuegap";
 
 const ease = "cubic-bezier(0.16,1,0.3,1)";
 const label = "text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre";
@@ -33,6 +34,8 @@ export default function AmbitionOverview(props: {
   const [title, setTitle] = useState(p.title);
   const [deadline, setDeadline] = useState(p.deadline ?? "");
   const [phases, setPhases] = useState(p.phases);
+  const [links, setLinks] = useState(p.links ?? []);
+  const [autoOpen, setAutoOpen] = useState(p.autoOpenLinks !== false);
   const [resolved, setResolved] = useState(false);
   const steps = todaysChoices(p, today);
   const ai = Math.min(currentPhaseIndex(p), p.phases.length - 1);
@@ -62,12 +65,17 @@ export default function AmbitionOverview(props: {
                 <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} className="mt-2 block rounded-xl border bg-card px-4 py-2.5 text-foreground outline-hidden focus:ring-2 focus:ring-ring" />
               </label>
               <div className="pt-4">
+                <p className={label}>Arbetsverktyg &amp; länkar</p>
+                <p className="mb-4 mt-1 text-xs text-muted-foreground">Appar och sidor du använder i projektet, t.ex. Notion eller Obsidian.</p>
+                <LinksEditor links={links} onChange={setLinks} auto={autoOpen} onAuto={setAutoOpen} />
+              </div>
+              <div className="pt-4">
                 <p className={label}>Faser och steg</p>
                 <p className="mb-4 mt-1 text-xs text-muted-foreground">Byt namn på faserna och skriv om, lägg till eller ta bort steg.</p>
                 <PhaseEditor phases={phases} onChange={setPhases} />
               </div>
               <div className="flex items-center gap-2 pt-2">
-                <Button onClick={() => { props.onEdit({ title: title.trim() || p.title, deadline: deadline || null, phases: cleanPhases(phases) }); setEditing(false); }}>Spara ändringar</Button>
+                <Button onClick={() => { props.onEdit({ title: title.trim() || p.title, deadline: deadline || null, phases: cleanPhases(phases), links: cleanLinks(links), autoOpenLinks: autoOpen }); setEditing(false); }}>Spara ändringar</Button>
                 <Button variant="ghost" onClick={() => setEditing(false)}>Avbryt</Button>
               </div>
             </div>
@@ -81,10 +89,11 @@ export default function AmbitionOverview(props: {
                     <span className="mx-2 text-border">|</span>Aktiv fas: Fas {ai + 1}{p.phases[ai] ? ` (${phaseLabel(p.phases[ai])})` : ""}
                   </p>
                 </div>
-                <Button onClick={() => { setTitle(p.title); setDeadline(p.deadline ?? ""); setPhases(p.phases); setEditing(true); }} variant="outline" size="sm" className="mt-1 shrink-0">
+                <Button onClick={() => { setTitle(p.title); setDeadline(p.deadline ?? ""); setPhases(p.phases); setLinks(p.links ?? []); setAutoOpen(p.autoOpenLinks !== false); setEditing(true); }} variant="outline" size="sm" className="mt-1 shrink-0">
                   <Pencil /> Redigera
                 </Button>
               </div>
+              <LinkBar links={p.links} className="mt-5" />
               <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-secondary">
                 <div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${progress}%`, transitionTimingFunction: ease }} />
               </div>

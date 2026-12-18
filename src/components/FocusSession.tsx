@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Pause, PencilLine, Play, Save, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { Task } from "@/lib/valuegap";
+import { LinkBar } from "@/components/LinksEditor";
+import type { ResourceLink, Task } from "@/lib/valuegap";
 import {
   clearStored, clock, FOCUS_TIMER_KEY, isPaused, loadStored, pauseCountdown, playChime, resumeCountdown, saveStored,
   secondsLeft, startCountdown, type Countdown,
@@ -18,8 +19,8 @@ function restore(taskId: string): Timer {
   return { length: 5, countdown: startCountdown(5, now) };
 }
 
-export default function FocusSession({ task, projectTitle, scratch, setScratch, onSave, onComplete, onBack, onPark }: {
-  task: Task; projectTitle: string; scratch: string; setScratch: (s: string) => void;
+export default function FocusSession({ task, projectTitle, links, heldLinks = 0, scratch, setScratch, onSave, onComplete, onBack, onPark }: {
+  task: Task; projectTitle: string; links?: ResourceLink[] | undefined; heldLinks?: number; scratch: string; setScratch: (s: string) => void;
   onSave: () => void; onComplete: () => void; onBack: () => void; onPark: (note: string) => void;
 }) {
   const [{ length, countdown }, setTimer] = useState(() => restore(task.id));
@@ -51,6 +52,7 @@ export default function FocusSession({ task, projectTitle, scratch, setScratch, 
     <section className="animate-fade-up mx-auto max-w-2xl">
       <p className="text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre">{projectTitle}</p>
       <h1 className="mt-5 text-center text-4xl leading-[1.1] md:text-[42px] lg:text-5xl">{task.title}</h1>
+      <LinkBar links={links} held={heldLinks} center className="mt-6" />
       <div className="mt-10 flex flex-col items-center gap-5">
         <span role="timer" aria-label="Återstående tid" className="text-center font-serif text-6xl font-light tabular-nums tracking-tight">{clock(left)}</span>
         {paused && <p role="status" className="-mt-2 text-sm text-muted-foreground">Pausat – tiden står still tills du återupptar.</p>}

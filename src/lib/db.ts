@@ -15,6 +15,8 @@ export type Ambition = {
   order?: number | undefined;
   areaId?: string | undefined;
   priority?: number | undefined;
+  links?: { id: string; title: string; url: string }[] | undefined;
+  autoOpenLinks?: boolean | undefined;
 };
 
 export type DbPhase = { id: string; ambitionId: string; title: string; order: number };

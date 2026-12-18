@@ -28,7 +28,7 @@ export async function loadAppData(): Promise<AppData> {
     .map((a) => ({
       id: a.id, title: a.title, dump: a.dump, start: a.start ?? 0, horizon: a.horizon ?? 1,
       modular: a.modular ?? true, paused: a.paused, createdAt: a.createdAt,
-      deadline: a.deadline, budget: a.budget, context: a.context, areaId: a.areaId, priority: a.priority,
+      deadline: a.deadline, budget: a.budget, context: a.context, areaId: a.areaId, priority: a.priority, links: a.links, autoOpenLinks: a.autoOpenLinks,
       phases: phases.filter((p) => p.ambitionId === a.id).sort((x, y) => x.order - y.order).map((p) => ({
         id: p.id, title: p.title,
         tasks: steps.filter((s) => s.phaseId === p.id).sort((x, y) => x.order - y.order).map((s) => ({
@@ -66,7 +66,7 @@ export async function saveAppData(d: AppData): Promise<void> {
   d.projects.forEach((p, pi) => {
     ambitions.push({
       id: p.id, title: p.title, dump: p.dump, context: p.context, deadline: p.deadline, budget: p.budget,
-      paused: p.paused, createdAt: p.createdAt, start: p.start, horizon: p.horizon, modular: p.modular, order: pi, areaId: p.areaId, priority: p.priority,
+      paused: p.paused, createdAt: p.createdAt, start: p.start, horizon: p.horizon, modular: p.modular, order: pi, areaId: p.areaId, priority: p.priority, links: p.links, autoOpenLinks: p.autoOpenLinks,
     });
     p.phases.forEach((ph, i) => {
       phases.push({ id: ph.id, ambitionId: p.id, title: ph.title, order: i });

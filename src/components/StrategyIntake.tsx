@@ -3,8 +3,9 @@ import { createPortal } from "react-dom";
 import { ArrowRight, Check, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import AreaPicker from "@/components/AreaPicker";
+import LinksEditor from "@/components/LinksEditor";
 import { draftGuardrailsWithAI, getOpenAIKey, proposeStrategyStepsWithAI } from "@/lib/openaiPlan";
-import { draftGuardrails, draftTrigger, suggestRoutineSteps, uid, WEEKDAYS, type Area, type Routine } from "@/lib/valuegap";
+import { cleanLinks, draftGuardrails, draftTrigger, suggestRoutineSteps, uid, WEEKDAYS, type Area, type Routine } from "@/lib/valuegap";
 
 const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre";
 const field = "w-full rounded-xl border bg-background px-4 py-3 text-sm outline-hidden focus:ring-2 focus:ring-ring";
@@ -29,6 +30,8 @@ export default function StrategyIntake({ initial, areas, onAddArea, onSave, onCa
   const [name, setName] = useState(initial?.name ?? "");
   const [areaId, setAreaId] = useState<string | null>(initial?.areaId ?? null);
   const [purpose, setPurpose] = useState(initial?.purpose ?? "");
+  const [links, setLinks] = useState(initial?.links ?? []);
+  const [autoOpen, setAutoOpen] = useState(initial?.autoOpenLinks !== false);
   const [milestone, setMilestone] = useState(initial?.milestone ?? "");
   const [days, setDays] = useState<number[]>(initial ? (initial.days.length ? initial.days : ALL_DAYS) : []);
   const [principles, setPrinciples] = useState(() => toLines(initial?.principles, 2));
@@ -77,7 +80,7 @@ export default function StrategyIntake({ initial, areas, onAddArea, onSave, onCa
     ...(initial ?? {}), id: initial?.id ?? uid(), name: name.trim(), createdAt: initial?.createdAt ?? new Date().toISOString(),
     days: days.length === 7 ? [] : [...days].sort(),
     steps: filled(steps).map((l) => { const old = initial?.steps.find((s) => s.id === l.id); return { ...(old?.note ? { note: old.note } : {}), id: l.id, title: l.text.trim() }; }),
-    areaId: areaId ?? undefined, purpose: purpose.trim(), milestone: milestone || undefined,
+    areaId: areaId ?? undefined, links: cleanLinks(links), autoOpenLinks: autoOpen, purpose: purpose.trim(), milestone: milestone || undefined,
     principles: filled(principles).map((l) => l.text.trim()), noGos: filled(noGos).map((l) => l.text.trim()), trigger: trigger.text.trim(),
   });
 
@@ -117,6 +120,9 @@ export default function StrategyIntake({ initial, areas, onAddArea, onSave, onCa
             <div className="mt-3"><AreaPicker areas={areas} value={areaId} onChange={setAreaId} onCreate={onAddArea} /></div>
             <label htmlFor="strategy-milestone" className="mt-9 block text-lg font-medium">Eventuellt slutdatum eller milstolpe (valfritt)</label>
             <input id="strategy-milestone" type="date" value={milestone} onChange={(e) => setMilestone(e.target.value)} className="mt-3 rounded-xl border bg-background px-4 py-3 text-sm outline-hidden focus:ring-2 focus:ring-ring" />
+            <p className="mt-9 text-lg font-medium">Arbetsverktyg &amp; länkar (valfritt)</p>
+            <p className="mt-1 text-sm text-muted-foreground">Appar och sidor du använder i rutinen, t.ex. en anteckning i Obsidian.</p>
+            <div className="mt-3"><LinksEditor links={links} onChange={setLinks} auto={autoOpen} onAuto={setAutoOpen} /></div>
           </>
         )}
 

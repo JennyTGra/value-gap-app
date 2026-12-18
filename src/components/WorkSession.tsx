@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Check, Pause, Play, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StepNote, StrategyNote } from "@/components/RoutinesPanel";
-import { isRoutineTrack, routineTrackId, SESSION_LENGTHS, showedUpLine, todaysChoices, type Project, type Routine } from "@/lib/valuegap";
+import { LinkBar } from "@/components/LinksEditor";
+import { openLinks } from "@/lib/links";
+import { isRoutineTrack, linksToOpen, routineTrackId, SESSION_LENGTHS, showedUpLine, todaysChoices, type Project, type Routine } from "@/lib/valuegap";
 import {
   askToNotify, CHIME_KEY, clearStored, clock, isPaused, loadStored, notify, pauseCountdown, playChime, resumeCountdown, saveStored,
   secondsLeft, startCountdown, WORK_SESSION_KEY, type Countdown,
@@ -49,6 +51,7 @@ export default function WorkSession(props: {
   const [chime, setChime] = useState(() => loadStored<boolean>(CHIME_KEY) === true);
   const [extra, setExtra] = useState("");
   const [extending, setExtending] = useState(false);
+  const [heldLinks, setHeldLinks] = useState(0);
   const [, tick] = useState(0);
 
   const track = tracks.find((t) => t.id === trackId);
@@ -64,7 +67,7 @@ export default function WorkSession(props: {
 
   const unhold = (now: number) => { if (pausedAt !== null) { setPausedTotal((t) => t + now - pausedAt); setPausedAt(null); } };
   const run = (m: number) => { const now = Date.now(); unhold(now); setCountdown(startCountdown(m, now)); setFlow(false); setExtending(false); setStage("active"); };
-  const start = () => { const now = Date.now(); setStartedAt(now); setPausedTotal(0); setPausedAt(null); setCountdown(startCountdown(chosen, now)); setFlow(false); setStage("active"); };
+  const start = () => { const now = Date.now(); setHeldLinks(openLinks(linksToOpen(project ?? routine))); setStartedAt(now); setPausedTotal(0); setPausedAt(null); setCountdown(startCountdown(chosen, now)); setFlow(false); setStage("active"); };
   const togglePause = () => {
     const now = Date.now();
     if (paused) { unhold(now); setCountdown(resumeCountdown(countdown, now)); }
@@ -218,6 +221,7 @@ export default function WorkSession(props: {
         <p className="text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre">{title}</p>
         <p role="timer" aria-label="Återstående tid" className="mt-6 text-center font-serif text-6xl font-light tabular-nums tracking-tight sm:text-7xl">{flow ? "Flow" : clock(left)}</p>
         <p role="status" className="mt-3 text-center text-sm text-muted-foreground">{flow ? "Ingen timer – jobba så länge det känns bra." : paused ? "Passet är pausat. Tiden står still tills du återupptar." : "Vi stämmer av när tiden är ute."}</p>
+        <LinkBar links={(project ?? routine)?.links} held={heldLinks} center className="mt-6" />
         <div className="mt-10 rounded-2xl border bg-card p-4 sm:p-7">{checklist}</div>
         {routine && <div className="mt-4"><StrategyNote routine={routine} /></div>}
         <div className="mt-8 flex flex-wrap justify-center gap-3">
