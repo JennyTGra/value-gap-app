@@ -35,7 +35,7 @@ export function parsePlanJson(raw: string): { title?: string | undefined; phases
   return { title: typeof o.title === "string" ? o.title : undefined, phases };
 }
 
-async function chat(system: string, userText: string): Promise<string> {
+export async function chat(system: string, userText: string): Promise<string> {
   const key = getOpenAIKey();
   if (!key) throw new PlanError("missing_key", tr("No API key is saved."));
   let res: Response;

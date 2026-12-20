@@ -12,3 +12,4 @@
 - [x] Arbetsverktyg & länkar på projekt och rutiner, med automatisk öppning vid start; bakgrund #FAF9F9.
 - [ ] Logga steg till Notion och Obsidian (väntar på att användaren väljer upplägg).
 - [x] Engelska som standardspråk med språkväljare för svenska i menyn; all text finns på båda språken.
+- [x] Planning Lab: isolerad testflik med tre forskningsbaserade spår, detaljerad intake och redigerbar 4-fasplan.

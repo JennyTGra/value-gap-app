@@ -14,7 +14,7 @@ export const cleanPhases = (phases: Phase[]): Phase[] =>
   }));
 
 /** A text field that grows with its text, so a long step is always fully visible while editing. */
-function Grow(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Grow(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const el = ref.current;
