@@ -1,6 +1,6 @@
 import { locale, tr } from "@/lib/i18n";
 import { useState } from "react";
-import { ArrowRight, ArrowUpDown, CalendarArrowUp, Check, Clock, Leaf, Pause, Pencil, Play, Plus, Repeat, Sun, Target, Timer } from "lucide-react";
+import { ArrowRight, ArrowUpDown, CalendarArrowUp, Check, Leaf, Pause, Pencil, Play, Plus, Sun, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StepNote, StrategyNote } from "@/components/RoutinesPanel";
 import { LinkBar } from "@/components/LinksEditor";
@@ -12,13 +12,13 @@ const pageTitle = "text-4xl leading-[1.1] md:text-[42px] lg:text-5xl";
 const tag = "inline-flex max-w-full items-center text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre";
 
 type Props = {
-  data: AppData; today: string; now: number; shown: TodayOption[]; more: TodayOption[];
+  data: AppData; today: string; now: number; shown: TodayOption[]; more: TodayOption[]; greeting: string;
   onPick: (projectId: string) => void;
   onStart: (taskId: string, projectId: string) => void; onStartRoutine: (routineId: string) => void;
   onSnooze: () => void; onWake: () => void; onDefer: (ids: string[], days: number) => void; onRecovery: () => void;
   onNew: () => void; onRename: (id: string, title: string) => void; onOverview: (projectId: string) => void;
   onToggleRoutine: (stepId: string, title: string) => void; onRoutineNote: (routineId: string, stepId: string, note: string) => void;
-  onSwap: (a: string, b: string) => void; onSession: (() => void) | undefined; onRoutines: () => void;
+  onSwap: (a: string, b: string) => void; onLongSession: (projectId: string) => void; onRoutines: () => void;
   pendingSession: string | null; onResumeSession: () => void; onDropSession: () => void;
 };
 
@@ -37,11 +37,13 @@ export default function TodayChoice(props: Props) {
   const project = chosen?.kind === "project" ? data.projects.find((p) => p.id === chosen.id) : undefined;
   const routine = chosen?.kind === "routine" ? data.routines.find((r) => routineTrackId(r.id) === chosen.id) : undefined;
   const done = doneRoutineIds(data, today);
-  const finishedRoutines = routinesDue(data.routines, today).filter((r) => r.steps.every((s) => done.includes(s.id)));
+  const dueRoutines = routinesDue(data.routines, today);
   const restedToday = data.historyLog.some((e) => e.date === today && e.status === "RECOVERY");
   const snoozed = data.snoozeUntil !== null && now < data.snoozeUntil;
   const pick = (o: TodayOption) => { setPicked(o.id); setLater(false); setStepId(null); setEditing(null); if (o.kind === "project") props.onPick(o.id); };
-  const back = !single && <button className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={() => { setPicked(null); setLater(false); }}>{tr("Change choice")}</button>;
+  // Switching is one click: no questions about tomorrow or next week.
+  const back = !single && <Button variant="outline" size="lg" onClick={() => { setPicked(null); setLater(false); }}>{tr("Choose something else")}</Button>;
+  const quiet = "text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground";
 
   const pending = props.pendingSession && (
     <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-sand-deep/30 bg-champagne/40 p-5 text-left sm:p-6">
@@ -50,10 +52,30 @@ export default function TodayChoice(props: Props) {
     </div>
   );
   const footer = (
-    <>
-      {finishedRoutines.length > 0 && <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground"><Check size={14} className="shrink-0 text-success-deep" /> {tr("Done for today:")} {finishedRoutines.map((r) => r.name).join(", ")}{tr(". Nicely done.")}</p>}
-      <button className="mt-8 inline-flex items-center gap-2 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={props.onRoutines}><Repeat size={14} /> {tr("Routines & Presence")}</button>
-    </>
+    <section aria-labelledby="today-routines" className="mt-14 border-t pt-8 text-left">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h2 id="today-routines" className={eyebrow}>{tr("Routines & Presence")}</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{tr("Recurring things you want to show up for, such as a morning start or a weekly review.")}</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={props.onRoutines}>{data.routines.length ? tr("Manage routines") : <><Plus /> {tr("Create a routine")}</>}</Button>
+      </div>
+      {dueRoutines.length > 0 ? (
+        <ul className="mt-5 grid gap-2">
+          {dueRoutines.map((r) => {
+            const n = r.steps.filter((s) => done.includes(s.id)).length;
+            return (
+              <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border bg-card px-5 py-4">
+                <span className="min-w-0"><span className="block truncate font-medium">{r.name}</span><span className="text-xs text-muted-foreground">{n} {tr("of")} {r.steps.length} {tr("steps")}</span></span>
+                {n === r.steps.length
+                  ? <span className="flex items-center gap-1.5 text-sm text-success-deep"><Check size={15} /> {tr("Done for today")}</span>
+                  : <Button size="sm" aria-label={`${tr("Start")}: ${r.name}`} onClick={() => props.onStartRoutine(r.id)}><Play /> {tr("Start")}</Button>}
+              </li>
+            );
+          })}
+        </ul>
+      ) : data.routines.length > 0 && <p className="mt-5 text-sm text-muted-foreground">{tr("No routine is planned for today.")}</p>}
+    </section>
   );
 
   if (!everything.length) {
@@ -62,11 +84,10 @@ export default function TodayChoice(props: Props) {
         <h1 className={pageTitle}>{data.projects.length ? tr("Everything is resting right now.") : tr("Nothing is waiting for you today.")}</h1>
         <p className="mt-3 text-muted-foreground">{tr("That's perfectly fine. You'll find your projects and routines in the menu whenever you like.")}</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          {props.onSession && <Button size="lg" className="h-11 px-6 text-sm" onClick={props.onSession}><Timer /> {tr("Start work session")}</Button>}
           <Button variant="outline" size="lg" className="h-11 px-6 text-sm" onClick={props.onNew}><Plus /> {tr("New ambition")}</Button>
         </div>
         {pending}
-        <div className="text-left">{footer}</div>
+        {footer}
       </section>
     );
   }
@@ -78,14 +99,13 @@ export default function TodayChoice(props: Props) {
 
   return (
     <section className="animate-fade-up">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
-        <div className="min-w-0">
-          <p className={eyebrow + " flex items-center gap-2"}><Sun size={14} className="text-sand-deep" /> {tr("Today")}</p>
-          <h1 className={pageTitle + " mt-3"}>{chosen ? tr("Your choice for now") : tr("What suits your energy today?")}</h1>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+        <span aria-hidden="true" className="grid h-16 w-16 shrink-0 place-items-center rounded-full border bg-card text-ochre"><Sun size={32} strokeWidth={1.6} /></span>
+        <div className="min-w-0 flex-1">
+          <p className={eyebrow}>{tr("Today")}</p>
+          <h1 className={pageTitle + " mt-2"}>{tr(props.greeting)}</h1>
         </div>
-        {props.onSession && <Button size="lg" className="h-11 px-6 text-sm" onClick={props.onSession}><Timer /> {tr("Start work session")}</Button>}
       </div>
-      {!chosen && <p className="mt-3 text-sm text-muted-foreground">{tr("Choose one thing. Everything else waits calmly.")}</p>}
 
       {pending}
 
@@ -139,7 +159,7 @@ export default function TodayChoice(props: Props) {
                       <li key={t.id} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border px-4 py-3.5 transition ${on ? "border-sand-deep/40 bg-champagne/30" : "bg-background"}`}>
                         <button role="radio" aria-checked={on} onClick={() => setStepId(t.id)} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 text-left">
                           <span className={`mt-1 grid h-4 w-4 place-items-center rounded-full border ${on ? "border-primary bg-primary text-primary-foreground" : "bg-card"}`}>{on && <Check size={10} />}</span>
-                          <span className="min-w-0"><span className="block leading-snug">{t.title}</span><span className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Clock size={11} /> {tr("< 5 min")}</span></span>
+                          <span className="min-w-0 leading-snug">{t.title}</span>
                         </button>
                         <button aria-label={`${tr("Edit")} ${t.title}`} className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground" onClick={() => setEditing(t.id)}><Pencil size={13} /></button>
                       </li>
@@ -159,11 +179,16 @@ export default function TodayChoice(props: Props) {
                   <button className="underline underline-offset-4" onClick={props.onWake}>{tr("I'm ready now")}</button>
                 </div>
               ) : (
-                <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-3">
-                  <Button size="lg" disabled={!target} onClick={() => target && props.onStart(target.id, project.id)}>{resume && target?.id === resume.id ? tr("Continue the step") : tr("Start now")} <ArrowRight /></Button>
-                  <Button variant="outline" size="lg" disabled={!choices.length} aria-expanded={later} onClick={() => setLater(!later)}>{tr("Start later")}</Button>
-                  <span className="ml-auto">{back}</span>
-                </div>
+                <>
+                  <div className="mt-8 flex flex-wrap items-center gap-3">
+                    <Button size="lg" disabled={!target} onClick={() => target && props.onStart(target.id, project.id)}>{resume && target?.id === resume.id ? tr("Continue the step") : tr("Start now")} <ArrowRight /></Button>
+                    {back}
+                  </div>
+                  <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2">
+                    <button className={quiet} onClick={() => props.onLongSession(project.id)}>{tr("Work on several steps with a timer instead")}</button>
+                    {choices.length > 0 && <button className={quiet} aria-expanded={later} onClick={() => setLater(!later)}>{tr("Not today")}</button>}
+                  </div>
+                </>
               )}
               {later && !snoozed && (
                 <div className={`${card} animate-fade-up mt-3 grid max-w-sm gap-1 p-2`}>
@@ -190,9 +215,9 @@ export default function TodayChoice(props: Props) {
                 ))}
               </ol>
               <div className="mt-4"><StrategyNote routine={routine} /></div>
-              <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-3">
-                {props.onSession && <Button size="lg" onClick={() => props.onStartRoutine(routine.id)}>{tr("Start now")} <ArrowRight /></Button>}
-                <span className="ml-auto">{back}</span>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Button size="lg" onClick={() => props.onStartRoutine(routine.id)}>{tr("Start now")} <ArrowRight /></Button>
+                {back}
               </div>
             </>
           )}

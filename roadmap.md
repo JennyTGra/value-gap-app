@@ -13,3 +13,4 @@
 - [ ] Logga steg till Notion och Obsidian (väntar på att användaren väljer upplägg).
 - [x] Engelska som standardspråk med språkväljare för svenska i menyn; all text finns på båda språken.
 - [x] Planning Lab: isolerad testflik med tre forskningsbaserade spår, detaljerad intake och redigerbar 4-fasplan.
+- [x] Testfeedback 2: paus utan avbrott, val efter varje steg, flikar öppnas en gång, Ambitionsöversikt som egen sida, flytta steg mellan faser, lugnare dagens vy, hälsning, firande vid klart projekt.

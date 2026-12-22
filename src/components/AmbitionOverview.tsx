@@ -1,7 +1,8 @@
 import { locale, tr } from "@/lib/i18n";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Check, Clock, Pencil, Plus } from "lucide-react";
+import { ArrowLeft, Check, Pencil, Plus } from "lucide-react";
+import { FinishedActions, ReflectionField } from "@/components/OverviewPage";
 import PhaseEditor, { cleanPhases, phaseLabel } from "@/components/PhaseEditor";
 import LinksEditor, { LinkBar } from "@/components/LinksEditor";
 import { addDays, cleanLinks, currentPhaseIndex, todaysChoices, type AppData, type Project, type Phase } from "@/lib/valuegap";
@@ -29,6 +30,8 @@ export default function AmbitionOverview(props: {
   onEdit: (patch: Partial<Project>) => void;
   onAddNote: (text: string) => void;
   onRemoveNote: (id: string) => void;
+  onArchive: (archived: boolean) => void;
+  onDelete: () => void;
 }) {
   const { data, project: p, today } = props;
   const [editing, setEditing] = useState(false);
@@ -72,8 +75,9 @@ export default function AmbitionOverview(props: {
               </div>
               <div className="pt-4">
                 <p className={label}>{tr("Phases and steps")}</p>
-                <p className="mb-4 mt-1 text-xs text-muted-foreground">{tr("Rename the phases and rewrite, add or remove steps.")}</p>
-                <PhaseEditor phases={phases} onChange={setPhases} />
+                <p className="mb-4 mt-1 text-xs text-muted-foreground">{tr("Rename the phases and rewrite, add or remove steps. Drag a step by its handle to move it – a move is saved right away.")}</p>
+                {/* A move is saved at once; text changes wait for "Save changes". */}
+                <PhaseEditor phases={phases} onChange={(next, moved) => { setPhases(next); if (moved) props.onEdit({ phases: cleanPhases(next) }); }} />
               </div>
               <div className="flex items-center gap-2 pt-2">
                 <Button onClick={() => { props.onEdit({ title: title.trim() || p.title, deadline: deadline || null, phases: cleanPhases(phases), links: cleanLinks(links), autoOpenLinks: autoOpen }); setEditing(false); }}>{tr("Save changes")}</Button>
@@ -107,10 +111,17 @@ export default function AmbitionOverview(props: {
           </div>}
         </section>
 
+        {progress === 100 && !editing && (
+          <section aria-label={tr("The project is complete")} className={panel}>
+            <h2 className={label}>{tr("The project is complete")}</h2>
+            <div className="mt-4"><ReflectionField key={p.reflection ?? ""} project={p} onSave={(text) => props.onEdit({ reflection: text })} /></div>
+            <div className="mt-5 border-t pt-5"><FinishedActions project={p} onArchive={props.onArchive} onDelete={props.onDelete} /></div>
+          </section>
+        )}
+
         <div>
           <section className="border-t pt-6">
             <h2 className={label}>{tr("Next steps")}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">{tr("Max 2 micro-steps, under 5 min")}</p>
             <div className="mt-4 grid gap-5 sm:grid-cols-2">
               {steps.length === 0 && (
                 <p className="text-sm text-muted-foreground">{progress === 100 ? tr("The whole plan is complete.") : tr("Nothing more for today. Rest is progress too.")}</p>
@@ -118,7 +129,7 @@ export default function AmbitionOverview(props: {
               {steps.map((t) => (
                 <div key={t.id} className={panel}>
                   <p className="text-[19px] font-medium leading-[1.35]">{t.title}</p>
-                  <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><Clock size={12} /> {tr("< 5 min · Phase")} {p.phases.findIndex((ph) => ph.tasks.some((task) => task.id === t.id)) + 1}</p>
+                  <p className="mt-3 text-xs text-muted-foreground">{tr("Phase")} {p.phases.findIndex((ph) => ph.tasks.some((task) => task.id === t.id)) + 1}</p>
                 </div>
               ))}
             </div>
@@ -141,10 +152,9 @@ export default function AmbitionOverview(props: {
                   <ul className="mt-3 grid gap-2 pb-1 pl-1 text-sm text-muted-foreground sm:grid-cols-2">
                     {ph.tasks.map((t) => (
                       <li key={t.id} className="flex items-start gap-2">
-                        <span className={`mt-1 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border ${t.done ? "border-sand-deep" : ""}`}>
-                          {t.done && <Check size={10} className="text-sand-deep" />}
-                        </span>
-                        <span className="min-w-0">{t.title}</span>
+                        {/* A plain list: a check for what is done, a dot for what is left. Nothing here is clickable. */}
+                        {t.done ? <Check size={14} className="mt-1 shrink-0 text-success-deep" /> : <span className="mx-[5px] mt-2.5 h-1 w-1 shrink-0 rounded-full bg-muted-foreground" />}
+                        <span className={`min-w-0 ${t.done ? "" : "text-foreground"}`}>{t.title}{t.done && <span className="sr-only"> ({tr("Completed")})</span>}</span>
                       </li>
                     ))}
                     {!ph.tasks.length && <li>{tr("No steps in this phase yet.")}</li>}

@@ -2,14 +2,17 @@ import { tr } from "@/lib/i18n";
 import { useState } from "react";
 import { AppWindow, ExternalLink, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { openLink } from "@/lib/links";
+import { openLink, rememberOpened } from "@/lib/links";
 import { isWebLink, linkLabel, normalizeLink, uid, type ResourceLink } from "@/lib/valuegap";
 
 const field = "w-full rounded-xl border bg-background px-4 py-2.5 text-sm outline-hidden focus:ring-2 focus:ring-ring";
 
 /** Quiet shortcuts to the apps and pages a project or routine uses. */
-export function LinkBar({ links, held = 0, center = false, className = "" }: { links: ResourceLink[] | undefined; held?: number; center?: boolean; className?: string }) {
+/** `held` are the links the browser kept from opening by themselves: they are marked until the user opens them. */
+export function LinkBar({ links, held = [], center = false, className = "" }: { links: ResourceLink[] | undefined; held?: ResourceLink[]; center?: boolean; className?: string }) {
+  const [opened, setOpened] = useState<string[]>([]);
   if (!links?.length) return null;
+  const waiting = held.filter((h) => !opened.includes(h.id) && links.some((l) => l.id === h.id));
   return (
     <div className={className}>
       <ul aria-label={tr("Work tools")} className={`flex flex-wrap gap-2 ${center ? "justify-center" : ""}`}>
@@ -18,8 +21,8 @@ export function LinkBar({ links, held = 0, center = false, className = "" }: { l
           return (
             <li key={l.id} className="min-w-0 max-w-full">
               <a href={l.url} {...(web ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                onClick={(e) => { if (!web) { e.preventDefault(); openLink(l.url); } }}
-                className="inline-flex max-w-full items-center gap-1.5 rounded-full border bg-card px-3.5 py-1.5 text-sm transition hover:border-foreground/30">
+                onClick={(e) => { setOpened((o) => [...o, l.id]); if (web) rememberOpened(l.url); else { e.preventDefault(); openLink(l.url); } }}
+                className={`inline-flex max-w-full items-center gap-1.5 rounded-full border bg-card px-3.5 py-1.5 text-sm transition hover:border-foreground/30 ${waiting.some((h) => h.id === l.id) ? "border-ochre" : ""}`}>
                 {web ? <ExternalLink size={13} className="shrink-0 text-muted-foreground" /> : <AppWindow size={13} className="shrink-0 text-muted-foreground" />}
                 <span className="truncate">{l.title}</span>
               </a>
@@ -27,9 +30,9 @@ export function LinkBar({ links, held = 0, center = false, className = "" }: { l
           );
         })}
       </ul>
-      {held > 0 && (
+      {waiting.length > 0 && (
         <p role="status" className={`mt-2 text-xs leading-relaxed text-muted-foreground ${center ? "text-center" : ""}`}>
-          {tr("The browser held back")} {held === 1 ? tr("one link") : `${held} ${tr("links")}`}{tr(". Open")} {held === 1 ? tr("it") : tr("them")} {tr("here, or allow pop-ups for Ypper so everything opens at once next time.")}
+          {tr("Your browser opens one tab at a time. Click to open: {names}.", { names: waiting.map((h) => h.title).join(", ") })} {tr("Allow pop-ups for Ypper and everything opens at once next time.")}
         </p>
       )}
     </div>

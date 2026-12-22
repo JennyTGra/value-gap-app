@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { getLang, setLang, tr } from "./i18n";
 import { sv } from "./sv";
-import { generatePlan, projectMeta, showedUpLog, suggestRoutineSteps, WEEKDAYS } from "./valuegap";
+import { generatePlan, GREETINGS, projectMeta, showedUpLog, suggestRoutineSteps, WEEKDAYS } from "./valuegap";
 
 const sources = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -40,7 +40,8 @@ describe("languages", () => {
     const swedish = new Set(Object.values(sv));
     [0, 1, 2].forEach((start) => generatePlan("x", start, 1, false).phases.forEach((ph) => ph.tasks.forEach((t) => expect(swedish.has(t.title)).toBe(true))));
     expect(suggestRoutineSteps("Walk")[0]).toBe("Ta på dig skorna eller rulla ut mattan");
-    expect(projectMeta({ ...generatePlan("x", 0, 1, false), priority: 8, deadline: "2026-12-19" }, "2026-12-14")).toBe("Prioritet 8/10 · 5 dagar kvar");
+    expect(projectMeta({ ...generatePlan("x", 0, 1, false), priority: 8, deadline: "2026-12-19" }, "2026-12-14")).toBe("Fas 1 av 4 · 5 dagar kvar");
+    GREETINGS.forEach((g) => expect(g in sv).toBe(true));
     expect(showedUpLog("Boken", 25)).toBe("Dök upp i 25 min – Boken");
     expect(WEEKDAYS.map((d) => tr(d))).toEqual(["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"]);
   });

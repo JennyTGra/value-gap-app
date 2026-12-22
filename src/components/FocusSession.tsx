@@ -1,6 +1,6 @@
 import { tr } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
-import { Check, Pause, PencilLine, Play, Save, StickyNote } from "lucide-react";
+import { ArrowRight, Check, Pause, PencilLine, Play, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LinkBar } from "@/components/LinksEditor";
 import type { ResourceLink, Task } from "@/lib/valuegap";
@@ -11,6 +11,7 @@ import {
 
 type Timer = { length: number; countdown: Countdown };
 const STALE = 30 * 60000;
+const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre";
 
 /** Continue the countdown for this step if one is stored; a timer that ended long ago starts fresh. */
 function restore(taskId: string): Timer {
@@ -20,13 +21,12 @@ function restore(taskId: string): Timer {
   return { length: 5, countdown: startCountdown(5, now) };
 }
 
-export default function FocusSession({ task, projectTitle, links, heldLinks = 0, scratch, setScratch, onSave, onComplete, onBack, onPark }: {
-  task: Task; projectTitle: string; links?: ResourceLink[] | undefined; heldLinks?: number; scratch: string; setScratch: (s: string) => void;
-  onSave: () => void; onComplete: () => void; onBack: () => void; onPark: (note: string) => void;
+export default function FocusSession({ task, projectTitle, links, heldLinks = [], scratch, setScratch, onSave, onComplete, onBack, onPark, onNote }: {
+  task: Task; projectTitle: string; links?: ResourceLink[] | undefined; heldLinks?: ResourceLink[]; scratch: string; setScratch: (s: string) => void;
+  onSave: () => void; onComplete: () => void; onBack: () => void; onPark: (note: string) => void; onNote: (note: string) => void;
 }) {
   const [{ length, countdown }, setTimer] = useState(() => restore(task.id));
   const [, tick] = useState(0);
-  const [parking, setParking] = useState(false);
   const [note, setNote] = useState(task.resumeNote ?? "");
   const [saved, setSaved] = useState(false);
   const paused = isPaused(countdown);
@@ -34,6 +34,7 @@ export default function FocusSession({ task, projectTitle, links, heldLinks = 0,
   const before = useRef(left);
 
   const restart = (minutes: number) => setTimer({ length: minutes, countdown: startCountdown(minutes, Date.now()) });
+  // Pausing only stops the clock: the step stays open and nothing is left behind.
   const togglePause = () => setTimer((t) => ({ ...t, countdown: paused ? resumeCountdown(t.countdown, Date.now()) : pauseCountdown(t.countdown, Date.now()) }));
   const finish = () => { clearStored(FOCUS_TIMER_KEY); onComplete(); };
 
@@ -47,32 +48,26 @@ export default function FocusSession({ task, projectTitle, links, heldLinks = 0,
     if (before.current > 0 && left === 0) playChime();
     before.current = left;
   }, [left]);
-  useEffect(() => { if (!saved) return; const t = setTimeout(() => setSaved(false), 2200); return () => clearTimeout(t); }, [saved]);
 
   return (
     <section className="animate-fade-up mx-auto max-w-2xl">
-      <p className="text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre">{projectTitle}</p>
+      <p className={eyebrow + " text-center"}>{projectTitle}</p>
       <h1 className="mt-5 text-center text-4xl leading-[1.1] md:text-[42px] lg:text-5xl">{task.title}</h1>
       <LinkBar links={links} held={heldLinks} center className="mt-6" />
       <div className="mt-10 flex flex-col items-center gap-5">
         <span role="timer" aria-label={tr("Time remaining")} className="text-center font-serif text-6xl font-light tabular-nums tracking-tight">{clock(left)}</span>
-        {paused && <p role="status" className="-mt-2 text-sm text-muted-foreground">{tr("Paused – time stands still until you resume.")}</p>}
         <div className="flex flex-wrap items-center justify-center gap-1" aria-label={tr("Session length")}>
           {[5, 15, 25, 45].map((m) => <Button key={m} variant={length === m ? "secondary" : "ghost"} size="sm" aria-pressed={length === m} onClick={() => restart(m)}>{m} {tr("min")}</Button>)}
-          <span className="mx-2 hidden h-5 w-px bg-border sm:block" />
-          {left > 0 && <Button variant="outline" size="sm" onClick={togglePause}>{paused ? <><Play /> {tr("Resume")}</> : <><Pause /> {tr("Pause the timer")}</>}</Button>}
-          <Button variant="outline" size="sm" aria-expanded={parking} onClick={() => setParking(!parking)}><StickyNote /> {tr("Park")}</Button>
         </div>
+        {left > 0 && <Button variant={paused ? "default" : "outline"} size="lg" className="h-11 px-6 text-sm" onClick={togglePause}>{paused ? <><Play /> {tr("Resume")}</> : <><Pause /> {tr("Pause")}</>}</Button>}
       </div>
-      {parking && (
-        <div role="region" aria-labelledby="park-title" className="animate-fade-up mt-8 rounded-2xl border bg-card p-6 sm:p-8">
-          <h2 id="park-title" className="text-2xl">{tr("Where were you?")}</h2>
-          <label htmlFor="park-note" className="mt-2 block text-sm text-muted-foreground">{tr("A quick note for next time")}</label>
-          <textarea id="park-note" autoFocus value={note} onChange={(e) => setNote(e.target.value)} rows={3} className="mt-3 w-full rounded-xl border bg-background p-4 text-sm leading-relaxed outline-hidden focus:ring-2 focus:ring-ring" />
-          <div className="mt-5 flex flex-wrap justify-end gap-2">
-            <Button variant="ghost" onClick={() => setParking(false)}>{tr("Cancel")}</Button>
-            <Button onClick={() => { clearStored(FOCUS_TIMER_KEY); onPark(note); }}>{tr("Save as started")}</Button>
-          </div>
+      {paused && (
+        <div role="region" aria-labelledby="pause-title" className="animate-fade-up mt-8 rounded-2xl border bg-card p-6 sm:p-8">
+          <h2 id="pause-title" className="text-2xl">{tr("Paused – you are still on this step")}</h2>
+          <p role="status" className="mt-2 text-sm text-muted-foreground">{tr("Time stands still until you resume.")}</p>
+          <label htmlFor="pause-note" className="mt-5 block text-sm font-medium">{tr("Where were you? (optional)")}</label>
+          <textarea id="pause-note" value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => onNote(note)} rows={2} placeholder={tr("A quick note for when you come back")}
+            className="mt-2 w-full rounded-xl border bg-background p-4 text-sm leading-relaxed outline-hidden focus:ring-2 focus:ring-ring" />
         </div>
       )}
       {left === 0 && <div role="status" className="mt-10 rounded-2xl border bg-success-soft px-6 py-7 text-center">
@@ -83,15 +78,43 @@ export default function FocusSession({ task, projectTitle, links, heldLinks = 0,
         </div>
       </div>}
       <div className="mt-12 overflow-hidden rounded-2xl border bg-card">
-        <div className="flex items-center justify-between gap-2 border-b py-2 pl-6 pr-3 text-xs text-muted-foreground">
-          <span className="flex items-center gap-2"><PencilLine size={13} /> {tr("Scratchpad")}</span>
-          <div className="flex items-center gap-2">{saved && <span role="status">{tr("Saved to the archive")}</span>}<Button variant="ghost" size="sm" disabled={!scratch.trim()} onClick={() => { onSave(); setSaved(true); }}><Save /> {tr("Save")}</Button></div>
+        <p className="flex items-center gap-2 border-b px-6 py-3 text-xs text-muted-foreground"><PencilLine size={13} /> {tr("Scratchpad")}</p>
+        <textarea aria-label={tr("Scratchpad")} value={scratch} onChange={(e) => { setScratch(e.target.value); setSaved(false); }} rows={6} placeholder={tr("Capture a thought…")} className="block w-full resize-none bg-transparent px-6 py-5 text-sm leading-relaxed outline-hidden" />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-6 py-3">
+          <p role="status" className={`flex min-w-0 items-center gap-2 text-sm ${saved ? "text-success-deep" : "text-muted-foreground"}`}>
+            {saved ? <><Check size={15} className="shrink-0" /> {tr("Saved. You'll find the note in the Idea & Thought Archive in the menu.")}</> : scratch.trim() ? tr("Not saved yet.") : ""}
+          </p>
+          <Button variant="outline" size="sm" className="ml-auto" disabled={!scratch.trim()} onClick={() => { onSave(); setSaved(true); }}><Save /> {tr("Save note")}</Button>
         </div>
-        <textarea aria-label={tr("Scratchpad")} value={scratch} onChange={(e) => setScratch(e.target.value)} rows={6} placeholder={tr("Capture a thought…")} className="block w-full resize-none bg-transparent px-6 py-5 text-sm leading-relaxed outline-hidden" />
       </div>
       <div className="mt-10 flex flex-wrap justify-center gap-3">
-        <Button variant="outline" size="lg" className="h-11 px-6 text-sm" onClick={onBack}>{tr("Back")}</Button>
+        <Button variant="ghost" size="lg" className="h-11 px-5 text-sm text-muted-foreground" onClick={onBack}>{tr("Back")}</Button>
+        <Button variant="outline" size="lg" className="h-11 px-6 text-sm" onClick={() => { clearStored(FOCUS_TIMER_KEY); onPark(note); }}>{tr("Stop here for now")}</Button>
         {left > 0 && <Button size="lg" className="h-11 px-6 text-sm" onClick={finish}><Check /> {tr("Complete the step")}</Button>}
+      </div>
+    </section>
+  );
+}
+
+/** Shown in place of the timer when a step is checked off: nothing continues until the user chooses. */
+export function StepDone({ doneTitle, projectTitle, next, onNext, onDone }: {
+  doneTitle: string; projectTitle: string; next: Task | undefined; onNext: () => void; onDone: () => void;
+}) {
+  return (
+    <section className="animate-fade-up mx-auto max-w-2xl text-center">
+      <p className={eyebrow}>{projectTitle}</p>
+      <span className="mx-auto mt-8 grid h-14 w-14 place-items-center rounded-full bg-success-soft text-success-deep"><Check size={26} /></span>
+      <h1 className="mt-6 text-4xl leading-[1.1] md:text-[42px] lg:text-5xl">{tr("Well done, one step completed")}</h1>
+      <p className="mt-4 text-muted-foreground">{doneTitle}</p>
+      <div className="mt-10 rounded-2xl border bg-card p-7 text-left sm:p-8">
+        <h2 className="text-2xl">{tr("What would you like to do now?")}</h2>
+        {next
+          ? <><p className={eyebrow + " mt-6"}>{tr("Next step")}</p><p className="mt-2 text-[19px] font-medium leading-[1.35]">{next.title}</p></>
+          : <p className="mt-3 text-sm text-muted-foreground">{tr("Nothing more is waiting for you here today.")}</p>}
+        <div className="mt-7 flex flex-wrap gap-3">
+          {next && <Button size="lg" className="h-11 px-6 text-sm" onClick={onNext}>{tr("Move on to the next step")} <ArrowRight /></Button>}
+          <Button variant={next ? "outline" : "default"} size="lg" className="h-11 px-6 text-sm" onClick={onDone}>{tr("Done for now")}</Button>
+        </div>
       </div>
     </section>
   );

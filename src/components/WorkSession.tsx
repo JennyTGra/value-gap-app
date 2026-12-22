@@ -4,8 +4,8 @@ import { ArrowRight, Check, Pause, Play, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StepNote, StrategyNote } from "@/components/RoutinesPanel";
 import { LinkBar } from "@/components/LinksEditor";
-import { openLinks } from "@/lib/links";
-import { isRoutineTrack, linksToOpen, routineTrackId, SESSION_LENGTHS, showedUpLine, todaysChoices, type Project, type Routine } from "@/lib/valuegap";
+import { openedLinks, openLinks } from "@/lib/links";
+import { isRoutineTrack, linksToOpen, routineTrackId, SESSION_LENGTHS, showedUpLine, todaysChoices, type Project, type ResourceLink, type Routine } from "@/lib/valuegap";
 import {
   askToNotify, CHIME_KEY, clearStored, clock, isPaused, loadStored, notify, pauseCountdown, playChime, resumeCountdown, saveStored,
   secondsLeft, startCountdown, WORK_SESSION_KEY, type Countdown,
@@ -52,7 +52,7 @@ export default function WorkSession(props: {
   const [chime, setChime] = useState(() => loadStored<boolean>(CHIME_KEY) === true);
   const [extra, setExtra] = useState("");
   const [extending, setExtending] = useState(false);
-  const [heldLinks, setHeldLinks] = useState(0);
+  const [heldLinks, setHeldLinks] = useState<ResourceLink[]>([]);
   const [, tick] = useState(0);
 
   const track = tracks.find((t) => t.id === trackId);
@@ -68,7 +68,7 @@ export default function WorkSession(props: {
 
   const unhold = (now: number) => { if (pausedAt !== null) { setPausedTotal((t) => t + now - pausedAt); setPausedAt(null); } };
   const run = (m: number) => { const now = Date.now(); unhold(now); setCountdown(startCountdown(m, now)); setFlow(false); setExtending(false); setStage("active"); };
-  const start = () => { const now = Date.now(); setHeldLinks(openLinks(linksToOpen(project ?? routine))); setStartedAt(now); setPausedTotal(0); setPausedAt(null); setCountdown(startCountdown(chosen, now)); setFlow(false); setStage("active"); };
+  const start = () => { const now = Date.now(); setHeldLinks(openLinks(linksToOpen(project ?? routine, openedLinks()))); setStartedAt(now); setPausedTotal(0); setPausedAt(null); setCountdown(startCountdown(chosen, now)); setFlow(false); setStage("active"); };
   const togglePause = () => {
     const now = Date.now();
     if (paused) { unhold(now); setCountdown(resumeCountdown(countdown, now)); }

@@ -23,6 +23,8 @@ export type Project = {
   priority?: number | undefined; // 1–10 from the intake
   links?: ResourceLink[] | undefined;
   autoOpenLinks?: boolean | undefined; // off only when the user switched it off
+  archived?: boolean | undefined; // a finished project put away by the user
+  reflection?: string | undefined; // a short look back, written when the project is finished
 };
 
 export type AppState = "INTAKE" | "GATEWAY" | "ACTIVE_FOCUS" | "COMPLETION_REST";
@@ -57,6 +59,8 @@ export type AppData = {
   sessions: SessionLog[];
   routineDone: { date: string; ids: string[] };
   areas: Area[];
+  /** The line that meets the user in today's view; null until they have chosen one. */
+  greeting: string | null;
 };
 
 export const STORAGE_KEY = "valuegap.v2";
@@ -77,6 +81,7 @@ export const emptyData: AppData = {
   sessions: [],
   routineDone: { date: "", ids: [] },
   areas: [],
+  greeting: null,
 };
 
 export const QUESTIONS = {
@@ -363,11 +368,10 @@ export function daysLeft(deadline: string | null | undefined, today: string): nu
   return Number.isFinite(ms) ? Math.round(ms / 86400000) : null;
 }
 
-/** The quiet line on a project card. A passed date is simply left out: nothing is ever "late". */
+/** The quiet line on a project card: no scores, and a passed date is simply left out, so nothing is ever "late". */
 export function projectMeta(p: Project, today: string): string {
-  const priority = priorityOf(p);
   const left = daysLeft(p.deadline, today);
-  const parts = [priority !== null ? tr("Priority {n}/10", { n: priority }) : tr("Phase {n} of {total}", { n: Math.min(currentPhaseIndex(p) + 1, p.phases.length), total: p.phases.length })];
+  const parts = [tr("Phase {n} of {total}", { n: Math.min(currentPhaseIndex(p) + 1, p.phases.length), total: p.phases.length })];
   if (left !== null && left >= 0) parts.push(left === 0 ? tr("Target date today") : left === 1 ? tr("1 day left") : tr("{n} days left", { n: left }));
   return parts.join(" · ");
 }
@@ -388,7 +392,7 @@ export function todayOptions(d: Pick<AppData, "projects" | "routines" | "routine
     .sort((a, b) => b.priority - a.priority || a.left - b.left || a.i - b.i)
     .map(({ p }): TodayOption => ({ id: p.id, kind: "project", title: p.title, area: area(p.areaId), meta: projectMeta(p, today) }));
   const routines = routinesDue(d.routines, today).filter((r) => r.steps.some((s) => !done.includes(s.id)))
-    .map((r): TodayOption => ({ id: routineTrackId(r.id), kind: "routine", title: r.name, area: area(r.areaId), meta: tr("Routine · Today") }));
+    .map((r): TodayOption => ({ id: routineTrackId(r.id), kind: "routine", title: r.name, area: area(r.areaId), meta: tr("Today") }));
   const routineSlots = Math.min(routines.length, Math.max(TODAY_LIMIT - projects.length, 2));
   const projectSlots = Math.min(projects.length, TODAY_LIMIT - routineSlots);
   return {
@@ -474,7 +478,65 @@ export function cleanLinks(links: ResourceLink[] | undefined): ResourceLink[] {
   });
 }
 
-/** The links to open when a step or session starts: all of them, unless the user switched that off. */
-export function linksToOpen(x: { links?: ResourceLink[] | undefined; autoOpenLinks?: boolean | undefined } | undefined): ResourceLink[] {
-  return x && x.autoOpenLinks !== false ? cleanLinks(x.links) : [];
+/**
+ * The links to open when a step or session starts: all of them, unless the user switched that off.
+ * Tools already opened earlier in this visit are left alone, so moving on to the next step opens nothing twice.
+ */
+export function linksToOpen(x: { links?: ResourceLink[] | undefined; autoOpenLinks?: boolean | undefined } | undefined, alreadyOpen: string[] = []): ResourceLink[] {
+  return x && x.autoOpenLinks !== false ? cleanLinks(x.links).filter((l) => !alreadyOpen.includes(l.url)) : [];
 }
+
+/* ---------- Moving steps, finished projects and the greeting ---------- */
+/**
+ * Move a step to a new place, in its own phase or another one. `toIndex` is the position in the
+ * target phase as it looks before the move (its length means "last").
+ */
+export function moveStep(phases: Phase[], taskId: string, toPhaseId: string, toIndex: number): Phase[] {
+  const from = phases.find((ph) => ph.tasks.some((t) => t.id === taskId));
+  const task = from?.tasks.find((t) => t.id === taskId);
+  if (!from || !task || !phases.some((ph) => ph.id === toPhaseId)) return phases;
+  let index = Math.max(0, toIndex);
+  if (from.id === toPhaseId && from.tasks.indexOf(task) < index) index -= 1;
+  return phases.map((ph) => {
+    let tasks = ph.id === from.id ? ph.tasks.filter((t) => t.id !== taskId) : ph.tasks;
+    if (ph.id === toPhaseId) { const at = Math.min(index, tasks.length); tasks = [...tasks.slice(0, at), task, ...tasks.slice(at)]; }
+    return tasks === ph.tasks ? ph : { ...ph, tasks };
+  });
+}
+
+export const isFinished = (p: Project) => currentPhaseIndex(p) >= p.phases.length;
+
+/** The overview page: what is going on, what is paused, what is finished and what has been put away. */
+export function overviewGroups(projects: Project[]) {
+  return {
+    active: projects.filter((p) => !isFinished(p) && !p.paused),
+    paused: projects.filter((p) => !isFinished(p) && p.paused),
+    finished: projects.filter((p) => isFinished(p) && !p.archived),
+    archived: projects.filter((p) => isFinished(p) && p.archived),
+  };
+}
+
+/** Delete a project for good. Its lines in the history stay: what was done is still done. */
+export function removeProject(d: AppData, id: string): AppData {
+  return {
+    ...d, projects: d.projects.filter((p) => p.id !== id),
+    activeId: d.activeId === id ? null : d.activeId,
+    completionProjectId: d.completionProjectId === id ? null : d.completionProjectId,
+  };
+}
+
+/** The follow-up to the 1–10 importance question always names the number that was chosen. */
+export function priorityQuestion(n: number): string {
+  if (n >= 3) return tr("Why did you choose {n} and not 2?", { n });
+  if (n === 2) return tr("Why did you choose 2 and not 1?");
+  return tr("What would need to change for this to become a 2?");
+}
+
+/** Suggested greetings for today's view; the first one is used until the user chooses. */
+export const GREETINGS = [
+  "What suits your energy today?",
+  "Good morning. One calm step is enough.",
+  "Welcome back. Nice to see you.",
+  "Hi there. Let's take it gently today.",
+];
+export const greetingOf = (d: Pick<AppData, "greeting">) => d.greeting?.trim() || (GREETINGS[0] ?? "");

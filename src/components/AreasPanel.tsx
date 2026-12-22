@@ -24,7 +24,7 @@ export default function AreasPanel(props: Props) {
   const hasLoose = loose.active.length + loose.archived.length + loose.routines.length > 0;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-      <p className="text-sm leading-relaxed text-muted-foreground">{tr("Group projects and routines that belong together, such as Studies or Ypper. Areas organise the overview – today's view stays just as calm.")}</p>
+      <p className="text-sm leading-relaxed text-muted-foreground">{tr("Group projects and routines that belong together, such as Studies or Ypper.")}</p>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
         <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} placeholder={tr("New area, e.g. Studies")} aria-label={tr("Name of new area")} className={field} />
         <Button variant="outline" disabled={!name.trim()} onClick={add}><Plus /> {tr("Create area")}</Button>
@@ -43,15 +43,16 @@ function AreaCard({ area, data, ...props }: Props & { area: Area | null }) {
   const label = area?.name ?? tr("No area");
   const Move = ({ title, value, onMove }: { title: string; value: string | undefined; onMove: (areaId: string | null) => void }) => (
     <select aria-label={`${tr("Area for")} ${title}`} value={data.areas.some((x) => x.id === value) ? value : ""} onChange={(e) => onMove(e.target.value || null)}
-      className="max-w-32 shrink-0 rounded-full border bg-card px-2.5 py-1 text-xs text-muted-foreground outline-hidden focus:ring-2 focus:ring-ring">
+      className="h-8 max-w-32 shrink-0 rounded-full border bg-background px-2.5 text-xs text-muted-foreground outline-hidden hover:text-foreground focus:ring-2 focus:ring-ring">
       <option value="">{tr("No area")}</option>
       {data.areas.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
     </select>
   );
-  const row = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border bg-background px-4 py-3 text-sm";
-  const empty = "text-sm text-muted-foreground";
+  // Quiet lines instead of boxes inside boxes.
+  const row = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t py-3 text-sm first:border-t-0";
+  const empty = "py-3 text-sm text-muted-foreground";
   return (
-    <section aria-label={label} className="min-w-0 rounded-2xl border bg-card p-5 sm:p-6">
+    <section aria-label={label} className="min-w-0 rounded-xl border bg-card p-7">
       {editing && area ? (
         <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2">
           <input autoFocus value={name} onChange={(e) => setName(e.target.value)} aria-label={tr("Area name")} className={field}
@@ -63,26 +64,26 @@ function AreaCard({ area, data, ...props }: Props & { area: Area | null }) {
         <div className="flex items-start justify-between gap-3">
           <h3 className="min-w-0 text-[19px] font-medium leading-[1.35]">{label}</h3>
           {area && (
-            <span className="flex shrink-0 items-center gap-3 text-muted-foreground">
-              <button aria-label={`${tr("Rename")} ${area.name}`} className="hover:text-foreground" onClick={() => { setName(area.name); setEditing(true); }}><Pencil size={13} /></button>
-              <button aria-label={`${tr("Remove the area")} ${area.name}`} title={tr("Projects and routines stay, without an area")} className="hover:text-foreground" onClick={() => props.onRemove(area.id)}><X size={14} /></button>
+            <span className="-mr-2 flex shrink-0 items-center text-muted-foreground">
+              <button aria-label={`${tr("Rename")} ${area.name}`} className="grid h-8 w-8 place-items-center rounded-full hover:bg-secondary hover:text-foreground" onClick={() => { setName(area.name); setEditing(true); }}><Pencil size={13} /></button>
+              <button aria-label={`${tr("Remove the area")} ${area.name}`} title={tr("Projects and routines stay, without an area")} className="grid h-8 w-8 place-items-center rounded-full hover:bg-secondary hover:text-foreground" onClick={() => props.onRemove(area.id)}><X size={14} /></button>
             </span>
           )}
         </div>
       )}
 
-      <p className={eyebrow + " mt-5"}>{tr("Ongoing efforts (Projects)")}</p>
-      <ul className="mt-2 grid gap-2">
+      <p className={eyebrow + " mt-6"}>{tr("Ongoing efforts (Projects)")}</p>
+      <ul className="mt-1">
         {active.length ? active.map((p) => (
           <li key={p.id} className={row}>
-            <button className="min-w-0 text-left hover:underline" onClick={() => props.onOpen(p.id)}><span className="block truncate font-medium">{p.title}</span><span className="text-xs text-muted-foreground">{p.paused ? tr("Resting") : tr("Ongoing")} {tr("· Open overview")}</span></button>
+            <button className="min-w-0 text-left hover:underline" onClick={() => props.onOpen(p.id)}><span className="block truncate font-medium">{p.title}</span><span className="text-xs text-muted-foreground">{p.paused ? tr("Paused") : tr("Ongoing")} {tr("· Open overview")}</span></button>
             <Move title={p.title} value={p.areaId} onMove={(id) => props.onMoveProject(p.id, id)} />
           </li>
         )) : <li className={empty}>{tr("No ongoing projects here.")}</li>}
       </ul>
 
-      <p className={eyebrow + " mt-5"}>{tr("Continuous routines")}</p>
-      <ul className="mt-2 grid gap-2">
+      <p className={eyebrow + " mt-6"}>{tr("Continuous routines")}</p>
+      <ul className="mt-1">
         {routines.length ? routines.map((r) => (
           <li key={r.id} className={row}>
             <span className="min-w-0"><span className="block truncate font-medium">{r.name}</span><span className="text-xs text-muted-foreground">{cadence(r)}</span></span>
@@ -92,9 +93,9 @@ function AreaCard({ area, data, ...props }: Props & { area: Area | null }) {
       </ul>
 
       {archived.length > 0 && (
-        <details className="mt-5">
+        <details className="mt-6 border-t pt-4">
           <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">{tr("Finished projects (")}{archived.length})</summary>
-          <ul className="mt-2 grid gap-2">
+          <ul className="mt-1">
             {archived.map((p) => (
               <li key={p.id} className={row}>
                 <button className="flex min-w-0 items-center gap-2 text-left hover:underline" onClick={() => props.onOpen(p.id)}><Check size={14} className="shrink-0 text-success-deep" /><span className="truncate">{p.title}</span></button>

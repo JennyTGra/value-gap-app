@@ -148,9 +148,9 @@ describe("areas and today's 2-second choice", () => {
   const rout = (id: string, patch: Partial<Routine> = {}): Routine => ({ id, name: id, days: [], steps: [{ id: id + "1", title: "ett" }, { id: id + "2", title: "två" }, { id: id + "3", title: "tre" }], createdAt: today, ...patch });
   const base = { ...emptyData, areas: [{ id: "a1", name: "Studier" }] };
 
-  it("a card shows priority and days left, and never mentions a passed date", () => {
-    expect(projectMeta(proj("p", { priority: 8, deadline: "2026-12-19" }), today)).toBe("Priority 8/10 · 5 days left");
-    expect(projectMeta(proj("p", { priority: 8, deadline: "2026-12-01" }), today)).toBe("Priority 8/10");
+  it("a card shows the phase and days left, never a priority score or a passed date", () => {
+    expect(projectMeta(proj("p", { priority: 10, deadline: "2026-12-19" }), today)).toBe("Phase 1 of 4 · 5 days left");
+    expect(projectMeta(proj("p", { priority: 10, deadline: "2026-12-01" }), today)).toBe("Phase 1 of 4");
     expect(priorityOf(proj("p", { context: "Drivkraft: x · Prioritet: 7/10 · Fallgrop: y" }))).toBe(7);
     expect(priorityOf(proj("p", { context: "Drive: x · Priority: 6/10 · Pitfall: y" }))).toBe(6);
   });
@@ -160,7 +160,7 @@ describe("areas and today's 2-second choice", () => {
     expect(shown).toHaveLength(4);
     expect(shown.map((o) => o.title)).toEqual(["near", "far", "mid", "r"]);
     expect(more.map((o) => o.title)).toEqual(["low"]);
-    expect(shown[3]).toMatchObject({ kind: "routine", meta: "Routine · Today" });
+    expect(shown[3]).toMatchObject({ kind: "routine", meta: "Today" });
   });
   it("cards carry the area name, and a routine finished today is no longer offered", () => {
     const d = { ...base, projects: [proj("p", { areaId: "a1" })], routines: [rout("r", { areaId: "a1" })] };
@@ -192,7 +192,7 @@ describe("areas and today's 2-second choice", () => {
   });
 });
 
-import { cleanLinks, linkLabel, linksToOpen, normalizeLink } from "./valuegap";
+import { cleanLinks, linkLabel, linksToOpen, normalizeLink, moveStep, overviewGroups, removeProject, priorityQuestion, greetingOf, GREETINGS } from "./valuegap";
 
 describe("work tools on projects and routines", () => {
   it("accepts web addresses and app addresses such as obsidian://", () => {
@@ -216,5 +216,52 @@ describe("work tools on projects and routines", () => {
     expect(linksToOpen({ links, autoOpenLinks: false })).toEqual([]);
     expect(linksToOpen(undefined)).toEqual([]);
     expect(cleanLinks(links)).toHaveLength(2);
+  });
+  it("does not reopen a tool that is already open when you move on to the next step", () => {
+    const links = [{ id: "1", title: "Notion", url: "https://notion.so/x" }, { id: "2", title: "Valv", url: "obsidian://open?vault=A" }];
+    expect(linksToOpen({ links }, ["https://notion.so/x"]).map((l) => l.title)).toEqual(["Valv"]);
+    expect(linksToOpen({ links }, links.map((l) => l.url))).toEqual([]);
+  });
+});
+
+describe("test feedback: moving steps, finished projects and the importance question", () => {
+  const step = (id: string) => ({ id, title: id, minutes: 5 });
+  const phases = [{ id: "p1", title: "Phase 1 · A", tasks: [step("a"), step("b"), step("c")] }, { id: "p2", title: "Phase 2 · B", tasks: [step("d")] }, { id: "p3", title: "Phase 3 · C", tasks: [] }];
+  const order = (ps: typeof phases) => ps.map((ph) => ph.tasks.map((t) => t.id).join(""));
+
+  it("reorders a step within its phase", () => {
+    expect(order(moveStep(phases, "c", "p1", 0))).toEqual(["cab", "d", ""]);
+    expect(order(moveStep(phases, "a", "p1", 3))).toEqual(["bca", "d", ""]);
+    expect(order(moveStep(phases, "a", "p1", 2))).toEqual(["bac", "d", ""]);
+    expect(order(moveStep(phases, "b", "p1", 1))).toEqual(["abc", "d", ""]);
+  });
+  it("moves a step to an exact place in another phase, also an empty one, and never loses or copies a step", () => {
+    expect(order(moveStep(phases, "b", "p2", 0))).toEqual(["ac", "bd", ""]);
+    expect(order(moveStep(phases, "b", "p2", 1))).toEqual(["ac", "db", ""]);
+    expect(order(moveStep(phases, "d", "p3", 0))).toEqual(["abc", "", "d"]);
+    expect(moveStep(phases, "missing", "p2", 0)).toBe(phases);
+    expect(moveStep(phases, "a", "nowhere", 0)).toBe(phases);
+  });
+  it("sorts the overview into active, paused, completed and archived, and deletes a project without touching the history", () => {
+    const plan = (id: string, patch: Partial<Project> = {}): Project => ({ ...generatePlan(id, 0, 1, false), id, title: id, ...patch });
+    const done = (id: string, patch: Partial<Project> = {}) => { const p = plan(id, patch); return { ...p, phases: p.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => ({ ...t, done: true })) })) }; };
+    const projects = [plan("on"), plan("off", { paused: true }), done("klar"), done("undan", { archived: true })];
+    const g = overviewGroups(projects);
+    expect([g.active, g.paused, g.finished, g.archived].map((l) => l.map((p) => p.id))).toEqual([["on"], ["off"], ["klar"], ["undan"]]);
+    const d = { ...emptyData, projects, activeId: "klar", historyLog: [{ date: "2026-12-14", status: "COMPLETED" as const, taskName: "x", ambitionId: "klar" }] };
+    const after = removeProject(d, "klar");
+    expect(after.projects.map((p) => p.id)).toEqual(["on", "off", "undan"]);
+    expect(after.activeId).toBeNull();
+    expect(after.historyLog).toHaveLength(1);
+  });
+  it("the importance follow-up names the chosen number and never compares a number with itself", () => {
+    expect(priorityQuestion(8)).toBe("Why did you choose 8 and not 2?");
+    expect(priorityQuestion(2)).toBe("Why did you choose 2 and not 1?");
+    expect(priorityQuestion(1)).toBe("What would need to change for this to become a 2?");
+  });
+  it("greets with the user's own words, or the first suggestion until they choose", () => {
+    expect(greetingOf({ greeting: null })).toBe(GREETINGS[0]);
+    expect(greetingOf({ greeting: "  " })).toBe(GREETINGS[0]);
+    expect(greetingOf({ greeting: "Hej Jenny" })).toBe("Hej Jenny");
   });
 });

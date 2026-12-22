@@ -2,7 +2,9 @@ import { LANGUAGES, loadLang, locale, setLang, tr, type Lang } from "@/lib/i18n"
 import { useEffect, useMemo, useState } from "react";
 import { loadAppData, saveAppData } from "@/lib/dbSync";
 import AmbitionOverview from "@/components/AmbitionOverview";
-import FocusSession from "@/components/FocusSession";
+import FocusSession, { StepDone } from "@/components/FocusSession";
+import OverviewPage, { ProjectCelebration } from "@/components/OverviewPage";
+import GreetingPicker from "@/components/GreetingPicker";
 import { Button } from "@/components/ui/button";
 import AiKeySettings from "@/components/AiKeySettings";
 import FeedbackNotes from "@/components/FeedbackNotes";
@@ -15,13 +17,13 @@ import AreasPanel from "@/components/AreasPanel";
 import PlanningLab, { SandboxBadge } from "@/components/PlanningLab";
 import AreaPicker from "@/components/AreaPicker";
 import LinksEditor from "@/components/LinksEditor";
-import { openLinks } from "@/lib/links";
+import { openedLinks, openLinks } from "@/lib/links";
 import { generatePlanWithOpenAI, PlanError } from "@/lib/openaiPlan";
 import { Loader2 } from "lucide-react";
 import {
-  ArrowRight, Check, Clock, Feather, Lock, Sun, Moon, Pause, CalendarArrowUp, Leaf,
-  Plus, PencilLine, Pencil, RotateCcw, ShieldCheck, X, Play, Coffee, Menu, ArrowUpDown,
-  Lightbulb, FolderOpen, History, Settings2, Shuffle, Save, Target, Repeat, Timer, Layers, FlaskConical,
+  ArrowRight, Check, Clock, Feather, Lock, Sun, Moon, Pause, Leaf,
+  Plus, Pencil, RotateCcw, ShieldCheck, X, Play, Coffee, Menu,
+  Lightbulb, History, Settings2, Save, Target, Repeat, Layers, FlaskConical,
 } from "lucide-react";
 import {
   type AppData, type AppState, type Project, type Task, type LogEntry,
@@ -29,6 +31,7 @@ import {
   todayKey, addDays, closeDays, openingView, currentPhaseIndex, uid, parkTask, addReflection,
   type Routine, completeTask, reopenTask, toggleRoutineStep, closeSession, routinesDue, doneRoutineIds, sessionTracks, routineTrackId, swapTasks, setRoutineStepNote,
   type Area, todayOptions, removeArea, type ResourceLink, cleanLinks, linksToOpen,
+  isFinished, removeProject, priorityQuestion, greetingOf, GREETINGS,
 } from "@/lib/valuegap";
 
 const card = "rounded-xl border bg-card";
@@ -40,7 +43,6 @@ const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.18em] text-ochr
 const pageTitle = "text-4xl leading-[1.1] md:text-[42px] lg:text-5xl";
 const input = "w-full rounded-xl border bg-background px-4 py-3 text-sm outline-hidden focus:ring-2 focus:ring-ring";
 const fmtDate = (d: string) => new Date(d + "T12:00:00").toLocaleDateString(locale(), { day: "numeric", month: "short" });
-const isFinished = (p: Project) => currentPhaseIndex(p) >= p.phases.length;
 
 const VIEW_NAMES: Record<AppState, string> = { INTAKE: "Create plan", GATEWAY: "Today's view", ACTIVE_FOCUS: "Focus session", COMPLETION_REST: "Wrap-up" };
 
@@ -48,20 +50,26 @@ export default function ValueGapApp() {
   const [data, setData] = useState<AppData>(emptyData);
   const [loaded, setLoaded] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
-  const [panic, setPanic] = useState(false);
+  // "new" when the guard stepped in before a new ambition, "manual" when the user asked for it.
+  const [panic, setPanic] = useState<false | "manual" | "new">(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuTab, setMenuTab] = useState<Tab | null>(null);
   const [now, setNow] = useState(Date.now());
   const [closed, setClosed] = useState(false);
   const [loopClosed, setLoopClosed] = useState(false);
   const [overviewId, setOverviewId] = useState<string | null>(null);
+  // The page that lists every plan and routine.
+  const [page, setPage] = useState<"overview" | null>(null);
+  // A step was just checked off in the focus session: wait for the user's choice before anything continues.
+  const [stepDone, setStepDone] = useState<{ title: string; projectId: string | null } | null>(null);
+  const [celebrateId, setCelebrateId] = useState<string | null>(null);
   // The Planning Lab sandbox covers the main view while open; it keeps its own state.
   const [lab, setLab] = useState(false);
   const [session, setSession] = useState<{ track: string | null; resume: boolean } | null>(null);
   const [pendingSession, setPendingSession] = useState<string | null>(null);
   // Held in state only so a language change re-renders every text.
   const [lang, setLanguage] = useState<Lang>("en");
-  const [heldLinks, setHeldLinks] = useState(0);
+  const [heldLinks, setHeldLinks] = useState<ResourceLink[]>([]);
   const today = todayKey(new Date(now));
 
   useEffect(() => {
@@ -108,7 +116,9 @@ export default function ValueGapApp() {
   const moveToArea = <T extends { id: string; areaId?: string | undefined }>(list: T[], id: string, areaId: string | null): T[] =>
     list.map((x) => { if (x.id !== id) return x; const { areaId: _old, ...rest } = x; return (areaId ? { ...rest, areaId } : rest) as T; });
   const toggleRoutine = (stepId: string, title: string) => setData((d) => toggleRoutineStep(d, stepId, title, today));
-  const openSession = (track?: string | null, resume = false) => { setOverviewId(null); setMenuOpen(false); setSession({ track: track ?? project?.id ?? null, resume }); window.scrollTo(0, 0); };
+  /** Leave whatever sits on top of the main views. */
+  const leave = () => { setLab(false); setSession(null); setOverviewId(null); setPage(null); setCelebrateId(null); setStepDone(null); };
+  const openSession = (track?: string | null, resume = false) => { leave(); setMenuOpen(false); setSession({ track: track ?? project?.id ?? null, resume }); window.scrollTo(0, 0); };
   const routineNote = (routineId: string, stepId: string, note: string) => setData((d) => setRoutineStepNote(d, routineId, stepId, note));
   // A session left mid-way (menu, reload) stays stored, so today's view can offer the way back.
   useEffect(() => {
@@ -126,26 +136,37 @@ export default function ValueGapApp() {
     setData((d) => ({ ...d, projects: d.projects.map((p) => (p.id === id ? { ...p, paused } : p)), activeId: paused ? d.activeId : id }));
 
   const startTask = (id: string, ambitionId: string) => {
-    setOverviewId(null); setSelected(id); setLoopClosed(false);
-    // Opened straight from the click, so the browser lets the tools through.
-    setHeldLinks(openLinks(linksToOpen(data.projects.find((p) => p.id === ambitionId))));
+    leave(); setSelected(id); setLoopClosed(false);
+    // Opened straight from the click, so the browser lets the tools through. Tools already opened in this visit stay as they are.
+    setHeldLinks(openLinks(linksToOpen(data.projects.find((p) => p.id === ambitionId), openedLinks())));
     setData((d) => ({ ...d, activeId: ambitionId, focusTaskId: id, appState: "ACTIVE_FOCUS", projects: d.projects.map((p) => p.id === ambitionId ? { ...p, paused: false } : p) }));
   };
   const resume = project?.phases.flatMap((ph) => ph.tasks).find((t) => t.started && !t.done);
   const completionProject = data.projects.find((p) => p.id === data.completionProjectId);
   const complete = () => {
     if (!current) return;
-    setData((d) => ({ ...completeTask(d, current.id, today, new Date().toISOString()), completionProjectId: currentProject?.id ?? null, focusTaskId: null, appState: "COMPLETION_REST" }));
+    const doneAt = new Date().toISOString();
+    const owner = completeTask(data, current.id, today, doneAt).projects.find((p) => p.id === currentProject?.id);
+    const finished = !!owner && isFinished(owner);
+    // Nothing continues by itself: the focus view asks what comes next, and a finished project is celebrated.
+    setData((d) => ({ ...completeTask(d, current.id, today, doneAt), completionProjectId: currentProject?.id ?? null, focusTaskId: null, appState: finished ? "GATEWAY" : "ACTIVE_FOCUS" }));
     setSelected(null); setLoopClosed(false);
+    if (finished && owner) setCelebrateId(owner.id); else setStepDone({ title: current.title, projectId: owner?.id ?? null });
   };
 
-  const newAmbition = () => { setMenuOpen(false); shouldTriggerPanic(data.projects) ? setPanic(true) : go("INTAKE"); };
+  const newAmbition = () => { setMenuOpen(false); if (shouldTriggerPanic(data.projects)) setPanic("new"); else { leave(); go("INTAKE"); } };
+  const editProject = (id: string, patch: Partial<Project>) => setData((d) => ({ ...d, projects: d.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
+  const deleteProject = (id: string) => { setOverviewId(null); setCelebrateId(null); setData((d) => removeProject(d, id)); };
+  const stepDoneProject = data.projects.find((p) => p.id === stepDone?.projectId);
+  const celebrated = data.projects.find((p) => p.id === celebrateId);
+  const inFocus = !lab && !session && !celebrated && !overviewProject && !page && data.appState === "ACTIVE_FOCUS";
+  const hasContent = data.projects.length > 0 || data.routines.length > 0;
   const addIdea = (text: string) => setData((d) => ({ ...d, ideas: [{ id: uid(), text, date: today }, ...d.ideas] }));
 
   const reset = () => {
     clearStored(FOCUS_TIMER_KEY); clearStored(WORK_SESSION_KEY);
     setData({ ...emptyData, lastOpenDate: todayKey() });
-    setSelected(null); setPanic(false); setClosed(false); setMenuOpen(false); setSession(null); setOverviewId(null);
+    setSelected(null); setPanic(false); setClosed(false); setMenuOpen(false); leave();
   };
 
   if (!loaded) return <div className="min-h-screen" />;
@@ -171,13 +192,15 @@ export default function ValueGapApp() {
           <span className="truncate font-serif text-xl tracking-tight">Ypper</span>
         </div>
         <nav aria-label={tr("Quick access")} className="order-3 -ml-3 flex w-full flex-wrap gap-1 md:order-none md:ml-0 md:w-auto">
-          <Button variant="ghost" size="sm" disabled={!resume && !choices[0]} onClick={() => { const task = resume ?? choices[0]; if (task && project) { setLab(false); setSession(null); startTask(task.id, project.id); } }}><Play /> {tr("My next step")}</Button>
-          <Button variant="ghost" size="sm" onClick={() => { setMenuTab("archive"); setMenuOpen(true); }}><Lightbulb /> {tr("Idea & Thought Archive")}</Button>
+          {hasContent && <Button variant="ghost" size="sm" onClick={() => { leave(); go("GATEWAY"); window.scrollTo(0, 0); }}><Sun /> {tr("Today")}</Button>}
+          {/* Inside the focus session the next step is chosen there, not from up here. */}
+          {!inFocus && <Button variant="ghost" size="sm" disabled={!resume && !choices[0]} onClick={() => { const task = resume ?? choices[0]; if (task && project) startTask(task.id, project.id); }}><Play /> {tr("My next step")}</Button>}
+          <Button variant="ghost" size="sm" aria-current={page === "overview" && !overviewProject ? "page" : undefined} onClick={() => { leave(); setPage("overview"); window.scrollTo(0, 0); }}><Target /> {tr("Ambition overview")}</Button>
         </nav>
         <div className="flex shrink-0 items-center gap-2">
           <span className="hidden items-center gap-1.5 px-2 text-xs text-muted-foreground min-[900px]:inline-flex"><Lock size={12} /> {tr("Local only")}</span>
           {data.projects.length > 0 && (
-            <button onClick={() => setPanic(true)} className="rounded-full px-3 py-1.5 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground">{tr("Too much right now?")}</button>
+            <button onClick={() => setPanic("manual")} className="rounded-full px-3 py-1.5 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground">{tr("Too much right now?")}</button>
           )}
           <button aria-label={tr("Open menu")} onClick={() => setMenuOpen(true)} className="grid h-10 w-10 place-items-center rounded-full border bg-card transition hover:bg-secondary"><Menu size={17} /></button>
         </div>
@@ -208,35 +231,58 @@ export default function ValueGapApp() {
             onFinish={(r) => {
               setData((d) => ({ ...closeSession(d, { ...r, date: today }), appState: "GATEWAY", focusTaskId: null }));
               setSession(null); setSelected(null);
-              setOverviewId(r.ambitionId ?? null);
+              const worked = data.projects.find((p) => p.id === r.ambitionId);
+              if (worked && isFinished(worked)) setCelebrateId(worked.id); else setOverviewId(r.ambitionId ?? null);
               window.scrollTo(0, 0);
             }}
           />
         )}
-        {!session && overviewProject && (
+        {!session && celebrated && (
+          <ProjectCelebration key={celebrated.id} project={celebrated}
+            onReflect={(text) => editProject(celebrated.id, { reflection: text })}
+            onArchive={() => { editProject(celebrated.id, { archived: true }); leave(); setPage("overview"); window.scrollTo(0, 0); }}
+            onRest={() => { leave(); go("GATEWAY"); setClosed(true); window.scrollTo(0, 0); }}
+            onToday={() => { leave(); go("GATEWAY"); window.scrollTo(0, 0); }}
+          />
+        )}
+        {!session && !celebrated && overviewProject && (
           <AmbitionOverview
             data={data} project={overviewProject} today={today}
             onBack={() => setOverviewId(null)}
             onCloseDown={() => { setOverviewId(null); setSelected(null); if (data.appState !== "INTAKE") go("GATEWAY"); setClosed(true); window.scrollTo(0, 0); }}
             onFocus={(id) => startTask(id, overviewProject.id)}
             onDefer={(id) => updateTasks((t) => (t.id === id ? { ...t, deferUntil: addDays(today, 1) } : t))}
-            onEdit={(patch) => setData((d) => ({ ...d, projects: d.projects.map((p) => (p.id === overviewProject.id ? { ...p, ...patch } : p)) }))}
+            onEdit={(patch) => editProject(overviewProject.id, patch)}
+            onArchive={(archived) => editProject(overviewProject.id, { archived })}
+            onDelete={() => deleteProject(overviewProject.id)}
             onAddNote={(text) => setData((d) => ({ ...d, scratchpadBank: [{ id: uid(), date: today, text, ambitionId: overviewProject.id, project: overviewProject.title }, ...d.scratchpadBank] }))}
             onRemoveNote={(id) => setData((d) => ({ ...d, scratchpadBank: d.scratchpadBank.filter((i) => i.id !== id) }))}
           />
         )}
-        {!session && !overviewProject && data.appState === "INTAKE" && (
+        {!session && !celebrated && !overviewProject && page === "overview" && (
+          <OverviewPage data={data} today={today}
+            onOpen={(id) => { setOverviewId(id); window.scrollTo(0, 0); }}
+            onPause={(id) => setPaused(id, true)} onStart={(id) => { setPaused(id, false); setSelected(null); }}
+            onNew={newAmbition} onStartRoutine={(id) => openSession(routineTrackId(id))}
+            onRoutines={() => { setMenuTab("routines"); setMenuOpen(true); }}
+            onReflect={(id, text) => editProject(id, { reflection: text })}
+            onArchive={(id, archived) => editProject(id, { archived })}
+            onDelete={deleteProject}
+          />
+        )}
+        {!session && !celebrated && !page && !overviewProject && data.appState === "INTAKE" && (
           <Intake
+            askGreeting={!hasContent && data.greeting === null} onGreeting={(greeting) => setData((d) => ({ ...d, greeting }))}
             areas={data.areas} onAddArea={addArea}
             canCancel={data.projects.length > 0 || data.routines.length > 0}
             onCancel={() => go("GATEWAY")}
             onIdea={addIdea}
-            onApprove={(p, focus) => { const first = p.phases[0]?.tasks[0]; if (focus) setHeldLinks(openLinks(linksToOpen(p))); setSelected(focus ? first?.id ?? null : null); setData((d) => ({ ...d, projects: [...d.projects, p], activeId: p.id, focusTaskId: focus ? first?.id ?? null : null, appState: focus ? "ACTIVE_FOCUS" : "GATEWAY" })); }}
+            onApprove={(p, focus) => { const first = p.phases[0]?.tasks[0]; if (focus) setHeldLinks(openLinks(linksToOpen(p, openedLinks()))); setSelected(focus ? first?.id ?? null : null); setData((d) => ({ ...d, projects: [...d.projects, p], activeId: p.id, focusTaskId: focus ? first?.id ?? null : null, appState: focus ? "ACTIVE_FOCUS" : "GATEWAY" })); }}
           />
         )}
-        {!session && !overviewProject && data.appState === "GATEWAY" && (
+        {!session && !celebrated && !page && !overviewProject && data.appState === "GATEWAY" && (
           <TodayChoice
-            data={data} today={today} now={now} shown={options.shown} more={options.more}
+            data={data} today={today} now={now} shown={options.shown} more={options.more} greeting={greetingOf(data)}
             onPick={(id) => { setSelected(null); setData((d) => ({ ...d, activeId: id })); }}
             onStart={startTask}
             onSnooze={() => setData((d) => ({ ...d, snoozeUntil: Date.now() + 30 * 60000 }))}
@@ -247,7 +293,7 @@ export default function ValueGapApp() {
             onRename={(id, title) => updateTasks((t) => (t.id === id ? { ...t, title } : t))}
             onOverview={(id) => { setOverviewId(id); window.scrollTo(0, 0); }}
             onToggleRoutine={toggleRoutine}
-            onSession={tracks.length ? () => openSession() : undefined}
+            onLongSession={(id) => openSession(id)}
             onStartRoutine={(id) => openSession(routineTrackId(id))} onRoutineNote={routineNote}
             onSwap={(x, y) => setData((d) => swapTasks(d, x, y))}
             pendingSession={pendingSession} onResumeSession={() => openSession(null, true)}
@@ -255,7 +301,13 @@ export default function ValueGapApp() {
             onRoutines={() => { setMenuTab("routines"); setMenuOpen(true); }}
           />
         )}
-        {!session && !overviewProject && data.appState === "ACTIVE_FOCUS" && current && (
+        {!session && !celebrated && !page && !overviewProject && data.appState === "ACTIVE_FOCUS" && stepDone && (
+          <StepDone doneTitle={stepDone.title} projectTitle={stepDoneProject?.title ?? ""} next={todaysChoices(stepDoneProject, today)[0]}
+            onNext={() => { const task = todaysChoices(stepDoneProject, today)[0]; if (task && stepDoneProject) startTask(task.id, stepDoneProject.id); }}
+            onDone={() => { setStepDone(null); go("COMPLETION_REST"); window.scrollTo(0, 0); }}
+          />
+        )}
+        {!session && !celebrated && !page && !overviewProject && data.appState === "ACTIVE_FOCUS" && !stepDone && current && (
           <FocusSession key={current.id}
             task={current} projectTitle={currentProject?.title ?? ""} links={currentProject?.links} heldLinks={heldLinks} scratch={data.scratchpad}
             setScratch={(s) => setData((d) => ({ ...d, scratchpad: s }))}
@@ -264,13 +316,14 @@ export default function ValueGapApp() {
               scratchpadBank: [{ id: uid(), date: today, text: d.scratchpad.trim(), project: currentProject?.title, ambitionId: currentProject?.id }, ...d.scratchpadBank],
             }) : d)}
             onComplete={complete} onBack={() => go("GATEWAY")}
+            onNote={(note) => updateTasks((t) => (t.id === current.id ? { ...t, resumeNote: note.trim() } : t))}
             onPark={(note) => { updateTasks((t) => t.id === current.id ? parkTask(t, note) : t); setSelected(null); setData((d) => ({ ...d, focusTaskId: null, appState: "GATEWAY" })); }}
           />
         )}
-        {!session && !overviewProject && data.appState === "ACTIVE_FOCUS" && !current && (
+        {!session && !celebrated && !page && !overviewProject && data.appState === "ACTIVE_FOCUS" && !stepDone && !current && (
           <p className="text-center text-muted-foreground">{tr("No step is selected right now.")}</p>
         )}
-        {!session && !overviewProject && data.appState === "COMPLETION_REST" && (
+        {!session && !celebrated && !page && !overviewProject && data.appState === "COMPLETION_REST" && (
           <Completion data={data} today={today} project={completionProject} onReflect={(text) => setData((d) => addReflection(d, d.completionProjectId, text, today))} onClose={() => setLoopClosed(true)} onNext={() => { const task = todaysChoices(completionProject, today)[0]; if (task && completionProject) startTask(task.id, completionProject.id); }} />
         )}
         </div>
@@ -288,31 +341,31 @@ export default function ValueGapApp() {
           onMoveRoutine={(id, areaId) => setData((d) => ({ ...d, routines: moveToArea(d.routines, id, areaId) }))}
           onClose={() => { setMenuOpen(false); setMenuTab(null); }}
           onLab={() => { setLab(true); setMenuOpen(false); setMenuTab(null); window.scrollTo(0, 0); }}
-          onNew={() => { setLab(false); setOverviewId(null); setSession(null); newAmbition(); }}
+          onNew={newAmbition}
+          onOverview={() => { leave(); setPage("overview"); setMenuOpen(false); setMenuTab(null); window.scrollTo(0, 0); }}
+          greeting={greetingOf(data)} onGreeting={(greeting) => setData((d) => ({ ...d, greeting }))}
           onSaveRoutine={(r) => setData((d) => ({ ...d, routines: d.routines.some((x) => x.id === r.id) ? d.routines.map((x) => (x.id === r.id ? r : x)) : [...d.routines, r] }))}
           onRemoveRoutine={(id) => setData((d) => ({ ...d, routines: d.routines.filter((x) => x.id !== id) }))}
-          onOpen={(id) => { setLab(false); setSession(null); setOverviewId(id); setMenuOpen(false); setMenuTab(null); window.scrollTo(0, 0); }}
-          onPause={(id) => setPaused(id, true)}
-          onResume={(id) => { setPaused(id, false); setSelected(null); }}
-          onEdit={(id, patch) => setData((d) => ({ ...d, projects: d.projects.map((p) => (p.id === id ? { ...p, ...patch } : p)) }))}
+          onOpen={(id) => { leave(); setOverviewId(id); setMenuOpen(false); setMenuTab(null); window.scrollTo(0, 0); }}
           onIdea={addIdea}
           onRemoveIdea={(id) => setData((d) => ({ ...d, ideas: d.ideas.filter((i) => i.id !== id) }))}
           onRemoveNote={(id) => setData((d) => ({ ...d, scratchpadBank: d.scratchpadBank.filter((i) => i.id !== id) }))}
-          onState={(s) => { if (s !== "INTAKE" && !data.projects.length && !(s === "GATEWAY" && data.routines.length)) return; setLab(false); setSession(null); setOverviewId(null); go(s); setMenuOpen(false); }}
-          onPanic={() => { setMenuOpen(false); setPanic(true); }}
-          onNudge={() => { setLab(false); setMenuOpen(false); setData((d) => ({ ...d, snoozeUntil: Date.now() - 1, appState: d.projects.length ? "GATEWAY" : d.appState })); }}
+          onState={(s) => { if (s !== "INTAKE" && !data.projects.length && !(s === "GATEWAY" && data.routines.length)) return; leave(); go(s); setMenuOpen(false); }}
+          onPanic={() => { setMenuOpen(false); setPanic("manual"); }}
+          onNudge={() => { leave(); setMenuOpen(false); setData((d) => ({ ...d, snoozeUntil: Date.now() - 1, appState: d.projects.length ? "GATEWAY" : d.appState })); }}
           onReset={reset}
           lang={lang} onLang={(l) => { setLang(l); setLanguage(l); }}
         />
       )}
 
       <AiKeySettings />
-      <FeedbackNotes view={lab ? tr("Planning Lab") : session ? tr("Work session") : overviewProject ? `${tr("Ambition overview")} – ${overviewProject.title}` : tr(VIEW_NAMES[data.appState])} />
+      <FeedbackNotes view={lab ? tr("Planning Lab") : session ? tr("Work session") : page && !overviewProject ? tr("Ambition overview") : overviewProject ? `${tr("Ambition overview")} – ${overviewProject.title}` : tr(VIEW_NAMES[data.appState])} />
       {panic && (
         <PanicModal
           projects={live}
-          onPause={(id) => { setData((d) => ({ ...d, projects: d.projects.map((p) => (p.id === id ? { ...p, paused: true } : p)), appState: "INTAKE" })); setPanic(false); }}
-          onContinue={() => { setPanic(false); go("INTAKE"); }}
+          canContinue={panic === "new"}
+          onPause={(id) => setPaused(id, true)}
+          onContinue={() => { setPanic(false); leave(); go("INTAKE"); }}
           onCancel={() => setPanic(false)}
         />
       )}
@@ -321,11 +374,12 @@ export default function ValueGapApp() {
 }
 
 /* ---------------- Screen 1: Intake ---------------- */
-function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea }: { onApprove: (p: Project, focus: boolean) => void; canCancel: boolean; onCancel: () => void; onIdea: (t: string) => void; areas: Area[]; onAddArea: (name: string) => string }) {
+function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea, askGreeting, onGreeting }: { onApprove: (p: Project, focus: boolean) => void; canCancel: boolean; onCancel: () => void; onIdea: (t: string) => void; areas: Area[]; onAddArea: (name: string) => string; askGreeting: boolean; onGreeting: (greeting: string) => void }) {
+  const [greet, setGreet] = useState(GREETINGS[0] ?? "");
   const [areaId, setAreaId] = useState<string | null>(null);
   const [links, setLinks] = useState<ResourceLink[]>([]);
   const [autoOpen, setAutoOpen] = useState(true);
-  const [step, setStep] = useState<"dump" | "domain" | "q" | "context" | "plan">("dump");
+  const [step, setStep] = useState<"greet" | "dump" | "domain" | "q" | "context" | "plan">(askGreeting ? "greet" : "dump");
   const [dump, setDump] = useState("");
   const [domain, setDomain] = useState<number | null>(null);
   const [domainCustom, setDomainCustom] = useState("");
@@ -394,6 +448,23 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea }: { 
   ];
   const plain = (s: string) => s.split("|")[0] ?? "";
 
+  // First visit only: choose how today's view greets you. It can be changed later in the menu.
+  if (step === "greet") {
+    return (
+      <section className="animate-fade-up mx-auto max-w-2xl">
+        <span aria-hidden="true" className="grid h-16 w-16 place-items-center rounded-full border bg-card text-ochre"><Sun size={32} strokeWidth={1.6} /></span>
+        <p className={eyebrow + " mt-8"}>{tr("Welcome to Ypper")}</p>
+        <h1 className={pageTitle + " mt-3"}>{tr("How do you want Ypper to greet you?")}</h1>
+        <p className="mt-4 text-muted-foreground">{tr("You see the greeting each time you open today's view. You can change it later under Settings in the menu.")}</p>
+        <div className="mt-8"><GreetingPicker value={greet} onChange={setGreet} /></div>
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
+          <button className="text-sm text-muted-foreground" onClick={() => { onGreeting(GREETINGS[0] ?? ""); setStep("dump"); }}>{tr("Skip")}</button>
+          <button className={btnPrimary} onClick={() => { onGreeting(greet.trim() || (GREETINGS[0] ?? "")); setStep("dump"); }}>{tr("Continue")} <ArrowRight size={16} /></button>
+        </div>
+      </section>
+    );
+  }
+
   if (step === "dump") {
     return (
       <section className="animate-fade-up mx-auto max-w-2xl">
@@ -435,10 +506,9 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea }: { 
         )}
         <fieldset className="mt-10">
           <legend className="text-lg font-medium">{tr("Where are you today?")}</legend>
-          <p className="mt-1 text-sm text-muted-foreground">{tr("One sentence is enough – e.g. \"just an idea so far\" or \"halfway but stuck\".")}</p>
-          <input value={currentState} onChange={(e) => setCurrentState(e.target.value)} placeholder={tr("e.g. I have a draft that has been sitting for three months")}
+          <textarea rows={5} value={currentState} onChange={(e) => setCurrentState(e.target.value)} placeholder={tr("e.g. I have a draft that has been sitting for three months")}
             aria-label={tr("Current state")}
-            className={input + " mt-3"} />
+            className={input + " mt-3 resize-y leading-relaxed"} />
         </fieldset>
         <Choice label={tr("How much focus energy do you have per day right now?")} options={BANDWIDTH} value={bandwidth} onChange={setBandwidth} />
         <div className="mt-12 flex items-center justify-between">
@@ -468,7 +538,7 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea }: { 
           <div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>{tr("Not that important")}</span><span>{tr("Very important")}</span></div>
           {priority !== null && (
             <p className="mt-4 animate-fade-up rounded-xl bg-champagne/40 px-4 py-3 text-sm italic">
-              {tr("Why did you choose")} {priority} {tr("and not a 2?")}
+              {priorityQuestion(priority)}
             </p>
           )}
         </fieldset>
@@ -530,7 +600,7 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea }: { 
       <p className="mt-3 text-sm text-muted-foreground">
         {[plan.budget, plan.deadline ? `${tr("Deadline")} ${fmtDate(plan.deadline)}` : tr("No fixed deadline")].filter(Boolean).join(" · ")}
       </p>
-      <p className="mt-6 max-w-2xl text-sm leading-relaxed text-muted-foreground">{tr("The plan is a draft. Write straight into the steps, add new ones or remove those you don't need – nothing is set in stone.")}</p>
+      <p className="mt-6 max-w-2xl text-sm leading-relaxed text-muted-foreground">{tr("The plan is a draft. Write straight into the steps, add or remove them, and drag a step by its handle to move it within a phase or to another one.")}</p>
       <div className="mt-8"><PhaseEditor phases={plan.phases} onChange={(phases) => setPlan({ ...plan, phases })} firstId={first?.id} /></div>
       {firstReady && (
         <div className="mt-6 rounded-2xl bg-champagne/60 p-6 sm:p-7">
@@ -625,100 +695,42 @@ function Completion({ data, today, project, onNext, onReflect, onClose }: { data
   const save = () => { if (reflection.trim()) { onReflect(reflection); setReflection(""); setSaved(true); } };
   const next = todaysChoices(project, today)[0];
   const [range, setRange] = useState<7 | 30>(7);
-  const started = data.projects.filter((p) => p.phases.some((ph) => ph.tasks.some((t) => t.done))).length;
 
   return (
-    <section className="animate-fade-up">
+    <section className="animate-fade-up mx-auto max-w-2xl">
       <div className="text-center">
-        <h1 className={pageTitle + " mx-auto max-w-lg"}>{tr("Well done! A first step forward")}</h1>
-        <div className="mx-auto mt-10 max-w-lg text-left">
-          <label htmlFor="reflection" className="text-sm font-medium">{tr("Did you learn something or find new inspiration?")}</label>
-          <textarea id="reflection" value={reflection} onChange={(e) => { setReflection(e.target.value); setSaved(false); }} rows={3} placeholder={tr("Optional…")} className="mt-3 w-full rounded-xl border bg-card p-4 text-sm leading-relaxed outline-hidden focus:ring-2 focus:ring-ring" />
-          <div className="mt-2 flex items-center justify-between gap-3"><span role="status" className="text-xs text-muted-foreground">{saved ? tr("Saved to the ambition's notes") : project?.title}</span><Button variant="ghost" size="sm" disabled={!reflection.trim()} onClick={save}><Save /> {tr("Save")}</Button></div>
-        </div>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Button size="lg" className="h-11 px-6 text-sm" disabled={!next} onClick={() => { save(); onNext(); }}>{tr("Take the next step")} <ArrowRight size={14} /></Button>
-          <Button variant="outline" className="h-auto min-h-11 whitespace-normal px-6 py-2.5" onClick={() => { save(); onClose(); }}>{tr("Close the loop – well done today!")}</Button>
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-success-soft text-success-deep"><Check size={26} /></span>
+        <h1 className={pageTitle + " mt-6"}>{tr("Well done, one step completed")}</h1>
+        {project && <p className="mt-4 text-muted-foreground">{project.title}</p>}
+      </div>
+      <div className={`${card} mt-10 p-7`}>
+        <label htmlFor="reflection" className="text-[19px] font-medium leading-[1.35]">{tr("Did you learn something or find new inspiration?")}</label>
+        <textarea id="reflection" value={reflection} onChange={(e) => { setReflection(e.target.value); setSaved(false); }} rows={3} placeholder={tr("Optional…")} className="mt-4 w-full rounded-xl border bg-background p-4 text-sm leading-relaxed outline-hidden focus:ring-2 focus:ring-ring" />
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p role="status" className="flex min-w-0 items-center gap-2 text-sm text-success-deep">{saved && <><Check size={15} className="shrink-0" /> {tr("Saved to the ambition's notes")}</>}</p>
+          <Button variant="outline" size="sm" disabled={!reflection.trim()} onClick={save}><Save /> {tr("Save note")}</Button>
         </div>
       </div>
-
-      <div className="mt-16 grid gap-5 sm:grid-cols-3">
-      <div className={`${card} p-6 sm:p-7`}>
-        <p className={eyebrow}>{tr("Activated plans")}</p>
-        <p className="mt-4 font-serif text-5xl font-light tabular-nums tracking-tight">{started}</p>
+      <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <Button size="lg" className="h-11 px-6 text-sm" disabled={!next} onClick={() => { save(); onNext(); }}>{tr("Take the next step")} <ArrowRight size={14} /></Button>
+        <Button variant="outline" className="h-auto min-h-11 whitespace-normal px-6 py-2.5" onClick={() => { save(); onClose(); }}>{tr("Close the loop – well done today!")}</Button>
       </div>
-
-      <div className={`${card} min-w-0 p-6 sm:col-span-2 sm:p-7`}>
+      <div className={`${card} mt-14 min-w-0 p-7`}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <p className={eyebrow}>{tr("Recently done")}</p>
           <RangeToggle range={range} setRange={setRange} />
         </div>
         <HistoryList log={data.historyLog} today={today} range={range} />
       </div>
-      </div>
     </section>
   );
 }
 
-/* ---------------- Ambition overview ---------------- */
-function progressOf(p: Project) {
-  const all = p.phases.flatMap((ph) => ph.tasks);
-  const done = all.filter((t) => t.done).length;
-  return { done, total: all.length, pct: all.length ? Math.round((done / all.length) * 100) : 0 };
-}
-
-function AmbitionCard({ p, onEdit, onPause, onResume }: {
-  p: Project; onEdit: (patch: Partial<Project>) => void; onPause: () => void; onResume: () => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [title, setTitle] = useState(p.title);
-  const [deadline, setDeadline] = useState(p.deadline ?? "");
-  const { done, total, pct } = progressOf(p);
-  const fin = isFinished(p);
-  return (
-    <div className="rounded-2xl border bg-card p-5 text-sm">
-      {editing ? (
-        <div className="grid gap-2">
-          <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label={tr("Title")}
-            className="rounded-xl border bg-background px-4 py-2.5 outline-hidden focus:ring-2 focus:ring-ring" />
-          <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} aria-label={tr("Target date")}
-            className="rounded-xl border bg-background px-4 py-2.5 outline-hidden focus:ring-2 focus:ring-ring" />
-          <div className="flex justify-end gap-3 text-xs">
-            <button className="text-muted-foreground" onClick={() => setEditing(false)}>{tr("Cancel")}</button>
-            <button className="font-medium underline underline-offset-4" onClick={() => { onEdit({ title: title.trim() || p.title, deadline: deadline || null }); setEditing(false); }}>{tr("Save")}</button>
-          </div>
-        </div>
-      ) : (
-        <>
-          <div className="flex items-start justify-between gap-3">
-            <span className="min-w-0 font-medium">{p.title}</span>
-            <button className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground" onClick={() => setEditing(true)}><Pencil size={11} /> {tr("Edit")}</button>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {p.deadline ? `${tr("Target date")} ${fmtDate(p.deadline)}` : tr("No target date")} · {fin ? tr("All phases done") : tr("Phase {n} of {total}", { n: currentPhaseIndex(p) + 1, total: 4 })} · {total - done} {tr("steps left")}{p.paused ? ` · ${tr("Resting")}` : ""}
-          </p>
-          <div className="mt-3 flex items-center gap-3">
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-sand-deep" style={{ width: `${pct}%` }} /></div>
-            <span className="w-10 text-right text-xs tabular-nums">{pct}%</span>
-          </div>
-          {!fin && (
-            <div className="mt-3 text-right">
-              {p.paused
-                ? <button className="inline-flex items-center gap-1 text-xs underline underline-offset-4" onClick={onResume}><Play size={11} /> {tr("Wake")}</button>
-                : <button className="inline-flex items-center gap-1 text-xs underline underline-offset-4" onClick={onPause}><Pause size={11} /> {tr("Rest")}</button>}
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
 /* ---------------- Side menu ---------------- */
-export type Tab = "ambitions" | "areas" | "routines" | "archive" | "history" | "projects" | "settings";
+export type Tab = "areas" | "routines" | "archive" | "history" | "settings";
 function SideMenu(props: {
   data: AppData; today: string; initialTab: Tab | null; onClose: () => void; onNew: () => void; onLab: () => void; onOpen: (id: string) => void;
-  onPause: (id: string) => void; onResume: (id: string) => void; onEdit: (id: string, patch: Partial<Project>) => void;
+  onOverview: () => void; greeting: string; onGreeting: (greeting: string) => void;
   onIdea: (t: string) => void; onRemoveIdea: (id: string) => void; onRemoveNote: (id: string) => void;
   onState: (s: AppState) => void; onPanic: () => void; onNudge: () => void; onReset: () => void;
   lang: Lang; onLang: (lang: Lang) => void;
@@ -730,20 +742,16 @@ function SideMenu(props: {
   const [tab, setTab] = useState<Tab | null>(props.initialTab);
   const [idea, setIdea] = useState("");
   const [range, setRange] = useState<7 | 30>(7);
-  const active = data.projects.filter((p) => !p.paused && !isFinished(p));
-  const resting = data.projects.filter((p) => p.paused);
   const archive = [
     ...data.ideas.map((i) => ({ id: i.id, date: i.date, text: i.text, kind: "Idea" as const, sub: "" })),
     ...data.scratchpadBank.map((n) => ({ id: n.id, date: n.date, text: n.text, kind: "Thought" as const, sub: n.project ?? "" })),
   ].sort((a, b) => (a.date < b.date ? 1 : -1));
   const tabs: [Tab, string, React.ReactNode, number?][] = [
-    ["ambitions", tr("Ambition overview"), <Target size={16} />, data.projects.length],
     ["areas", tr("Areas"), <Layers size={16} />, data.areas.length],
     ["routines", tr("Routines & Presence"), <Repeat size={16} />, data.routines.length],
     ["archive", tr("Idea & Thought Archive"), <Lightbulb size={16} />, archive.length],
     ["history", tr("Recently done"), <History size={16} />],
-    ["projects", tr("Active & resting projects"), <FolderOpen size={16} />],
-    ["settings", tr("Reset & demo"), <Settings2 size={16} />],
+    ["settings", tr("Settings"), <Settings2 size={16} />],
   ];
   const current = tabs.find((t) => t[0] === tab);
 
@@ -761,6 +769,12 @@ function SideMenu(props: {
             <>
               <button className={btnPrimary + " w-full"} onClick={props.onNew}><Plus size={15} /> {tr("New ambition")}</button>
               <ul className="mt-6 grid gap-1">
+                <li>
+                  <button onClick={props.onOverview} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-secondary">
+                    <span className="text-sand-deep"><Target size={16} /></span><span className="flex-1">{tr("Ambition overview")}</span>
+                    {data.projects.length ? <span className="text-xs text-muted-foreground">{data.projects.length}</span> : null}
+                  </button>
+                </li>
                 {tabs.map(([id, label, icon, n]) => (
                   <li key={id}>
                     <button onClick={() => setTab(id)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-secondary">
@@ -789,39 +803,9 @@ function SideMenu(props: {
           )}
           {current && <h2 className="mb-5 text-xl">{current[1]}</h2>}
 
-          {tab === "ambitions" && (
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-              {data.projects.length ? data.projects.map((p) => (
-                <div key={p.id} className="grid grid-cols-[minmax(0,1fr)] gap-2">
-                <button onClick={() => props.onOpen(p.id)} className="inline-flex items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-3.5 text-left text-sm hover:bg-secondary">
-                  <span className="truncate font-medium">{p.title}</span><span className="shrink-0 text-xs text-muted-foreground">{tr("Open overview →")}</span>
-                </button>
-                <AmbitionCard p={p} onEdit={(patch) => props.onEdit(p.id, patch)} onPause={() => props.onPause(p.id)} onResume={() => props.onResume(p.id)} />
-                </div>
-              )) : <Empty>{tr("No ambitions yet.")}</Empty>}
-            </div>
-          )}
-
           {tab === "areas" && <AreasPanel data={data} onAdd={props.onAddArea} onRename={props.onRenameArea} onRemove={props.onRemoveArea} onMoveProject={props.onMoveProject} onMoveRoutine={props.onMoveRoutine} onOpen={props.onOpen} />}
 
           {tab === "routines" && <RoutinesPanel routines={data.routines} areas={data.areas} onAddArea={props.onAddArea} onSave={props.onSaveRoutine} onRemove={props.onRemoveRoutine} />}
-
-          {tab === "projects" && (
-            <div className="grid gap-6">
-              <Group title={tr("Active")}>
-                {active.length ? active.map((p) => (
-                  <Row key={p.id} title={p.title} sub={tr("Phase {n} of {total}", { n: Math.min(currentPhaseIndex(p) + 1, 4), total: 4 })}
-                    action={<button className="inline-flex items-center gap-1 text-xs underline underline-offset-4" onClick={() => props.onPause(p.id)}><Pause size={11} /> {tr("Rest")}</button>} />
-                )) : <Empty>{tr("No active projects.")}</Empty>}
-              </Group>
-              <Group title={tr("Resting")}>
-                {resting.length ? resting.map((p) => (
-                  <Row key={p.id} title={p.title} sub={tr("Resting safely")}
-                    action={<button className="inline-flex items-center gap-1 text-xs underline underline-offset-4" onClick={() => props.onResume(p.id)}><Play size={11} /> {tr("Wake")}</button>} />
-                )) : <Empty>{tr("No resting projects.")}</Empty>}
-              </Group>
-            </div>
-          )}
 
           {tab === "archive" && (
             <>
@@ -867,7 +851,11 @@ function SideMenu(props: {
           )}
 
           {tab === "settings" && (
-            <div className="grid gap-6">
+            <div className="grid gap-8">
+              <Group title={tr("Greeting")}>
+                <p className="text-sm text-muted-foreground">{tr("How do you want Ypper to greet you?")}</p>
+                <GreetingPicker value={props.greeting} onChange={props.onGreeting} />
+              </Group>
               <Group title={tr("Show view")}>
                 <div className="flex flex-wrap gap-2">
                   {([["INTAKE", "Intake"], ["GATEWAY", tr("Morning view")], ["ACTIVE_FOCUS", tr("Focus")], ["COMPLETION_REST", tr("Wrap-up")]] as [AppState, string][]).map(([s, l]) => (
@@ -896,19 +884,30 @@ function SideMenu(props: {
 const Group = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div><p className={eyebrow + " mb-2"}>{title}</p><div className="grid gap-2">{children}</div></div>
 );
-const Row = ({ title, sub, action }: { title: string; sub: string; action?: React.ReactNode }) => (
-  <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
-    <span className="min-w-0"><span className="block truncate">{title}</span><span className="text-xs text-muted-foreground">{sub}</span></span>
-    {action}
-  </div>
-);
 const Empty = ({ children }: { children: React.ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>;
 
 /* ---------------- Panic guard ---------------- */
-function PanicModal({ projects, onPause, onContinue, onCancel }: {
-  projects: Project[]; onPause: (id: string) => void; onContinue: () => void; onCancel: () => void;
+function PanicModal({ projects, canContinue, onPause, onContinue, onCancel }: {
+  projects: Project[]; canContinue: boolean; onPause: (id: string) => void; onContinue: () => void; onCancel: () => void;
 }) {
   const [choosing, setChoosing] = useState(false);
+  // After pausing, the dialog stays and says so; the user is never sent anywhere else.
+  const [pausedTitle, setPausedTitle] = useState<string | null>(null);
+  if (pausedTitle !== null) {
+    return (
+      <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/20 px-4 animate-fade-up" role="dialog" aria-modal="true" aria-labelledby="paused-title">
+        <div className={`${card} w-full max-w-md p-8 sm:p-9`}>
+          <span className="grid h-11 w-11 place-items-center rounded-full bg-success-soft text-success-deep"><Check size={20} /></span>
+          <h2 id="paused-title" className="mt-5 text-2xl">{tr("The project is paused")}</h2>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{tr("\"{title}\" rests safely with everything saved. Start it again whenever you like from the Ambition overview.", { title: pausedTitle })}</p>
+          <div className="mt-8 grid gap-2">
+            <button className={btnPrimary} onClick={onCancel}>{tr("OK, stay here")}</button>
+            {canContinue && <button className={btnGhost} onClick={onContinue}>{tr("Continue to the new plan")}</button>}
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/20 px-4 animate-fade-up" role="dialog" aria-modal="true" aria-labelledby="panic-title">
       <div className={`${card} relative w-full max-w-md p-8 sm:p-9`}>
@@ -922,7 +921,7 @@ function PanicModal({ projects, onPause, onContinue, onCancel }: {
           <ul className="mt-6 grid gap-2">
             {projects.length ? projects.map((p) => (
               <li key={p.id}>
-                <button onClick={() => onPause(p.id)} className="flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm hover:bg-secondary">
+                <button onClick={() => { setPausedTitle(p.title); onPause(p.id); }} className="flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm hover:bg-secondary">
                   <span className="min-w-0 truncate">{p.title}</span><Pause size={14} className="shrink-0 text-sand-deep" />
                 </button>
               </li>
@@ -931,7 +930,7 @@ function PanicModal({ projects, onPause, onContinue, onCancel }: {
           </ul>
         ) : (
           <div className="mt-8 grid gap-2">
-            <button className={btnPrimary} onClick={() => setChoosing(true)}><Pause size={15} /> {tr("Let a project rest")}</button>
+            <button className={btnPrimary} onClick={() => setChoosing(true)}><Pause size={15} /> {tr("Pause a project")}</button>
             <button className={btnGhost} onClick={onContinue}>{tr("Continue anyway, deliberately")}</button>
           </div>
         )}
