@@ -1,6 +1,6 @@
 import { tr } from "./i18n";
 
-export type Task = { id: string; title: string; minutes: number; done?: boolean; doneAt?: string; deferUntil?: string; started?: boolean; resumeNote?: string };
+export type Task = { id: string; title: string; minutes: number; done?: boolean; doneAt?: string; deferUntil?: string; started?: boolean; resumeNote?: string; /** Seconds actually spent on the step in focus sessions. */ spentSec?: number };
 export type Phase = { id: string; title: string; tasks: Task[] };
 
 /** A work tool: a web page or an app address such as obsidian://… */
@@ -146,12 +146,17 @@ export function currentPhaseIndex(p: Project) {
   return i === -1 ? p.phases.length : i;
 }
 
-export function parkTask(task: Task, note: string): Task {
-  return { ...task, started: true, resumeNote: note.trim(), done: false };
+/** Add focus time to a step. Time is only ever added, and nothing is stored for a step that was never timed. */
+export function addSpent(task: Task, seconds: number): Task {
+  return seconds > 0 ? { ...task, spentSec: (task.spentSec ?? 0) + Math.round(seconds) } : task;
 }
 
-export function finishTask(task: Task, doneAt: string): Task {
-  return { ...task, done: true, doneAt, started: false, resumeNote: "" };
+export function parkTask(task: Task, note: string, spentSec = 0): Task {
+  return addSpent({ ...task, started: true, resumeNote: note.trim(), done: false }, spentSec);
+}
+
+export function finishTask(task: Task, doneAt: string, spentSec = 0): Task {
+  return addSpent({ ...task, done: true, doneAt, started: false, resumeNote: "" }, spentSec);
 }
 
 export function addReflection(data: AppData, ambitionId: string | null, text: string, date: string): AppData {
@@ -257,11 +262,11 @@ function dropLastLog(log: LogEntry[], match: (e: LogEntry) => boolean) {
 }
 
 /** Finish a micro-step, log it, and wake the first resting project when its ambition is done. */
-export function completeTask(d: AppData, taskId: string, today: string, doneAt: string): AppData {
+export function completeTask(d: AppData, taskId: string, today: string, doneAt: string, spentSec = 0): AppData {
   const owner = d.projects.find((p) => p.phases.some((ph) => ph.tasks.some((t) => t.id === taskId && !t.done)));
   if (!owner) return d;
   const title = owner.phases.flatMap((ph) => ph.tasks).find((t) => t.id === taskId)?.title ?? "";
-  let projects = d.projects.map((p) => p.id !== owner.id ? p : { ...p, phases: p.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => (t.id === taskId ? finishTask(t, doneAt) : t)) })) });
+  let projects = d.projects.map((p) => p.id !== owner.id ? p : { ...p, phases: p.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => (t.id === taskId ? finishTask(t, doneAt, spentSec) : t)) })) });
   const after = projects.find((p) => p.id === owner.id);
   if (!owner.paused && after && currentPhaseIndex(after) >= after.phases.length) {
     const rest = projects.find((p) => p.paused);

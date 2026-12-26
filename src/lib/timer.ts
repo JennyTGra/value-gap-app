@@ -7,6 +7,10 @@ export const startCountdown = (minutes: number, now: number): Countdown => ({ en
 export const secondsLeft = (c: Countdown, now: number): number =>
   c.pausedLeft ?? (c.end === null ? 0 : Math.max(0, Math.ceil((c.end - now) / 1000)));
 
+/** Seconds the clock has actually run in this countdown; paused time is never counted. */
+export const elapsedSeconds = (lengthMinutes: number, c: Countdown, now: number): number =>
+  Math.max(0, Math.round(lengthMinutes * 60) - secondsLeft(c, now));
+
 export const isPaused = (c: Countdown) => c.pausedLeft !== null;
 
 export const pauseCountdown = (c: Countdown, now: number): Countdown =>

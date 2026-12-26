@@ -35,6 +35,7 @@ export type MicroStep = {
   deferUntil?: string | undefined;
   started?: boolean | undefined;
   resumeNote?: string | undefined;
+  spentSec?: number | undefined;
 };
 
 export type Note = { id: string; ambitionId?: string | undefined; project?: string | undefined; text: string; date: string; kind: "note" | "idea"; order?: number | undefined };

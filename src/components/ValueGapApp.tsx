@@ -18,7 +18,8 @@ import PlanningLab, { SandboxBadge } from "@/components/PlanningLab";
 import AreaPicker from "@/components/AreaPicker";
 import LinksEditor from "@/components/LinksEditor";
 import { openedLinks, openLinks } from "@/lib/links";
-import { generatePlanWithOpenAI, PlanError } from "@/lib/openaiPlan";
+import { generatePlanWithOpenAI, getOpenAIKey, PlanError } from "@/lib/openaiPlan";
+import { loadShareTime, saveShareTime, timeHistory, timeHistoryLine } from "@/lib/timeHistory";
 import { Loader2 } from "lucide-react";
 import {
   ArrowRight, Check, Clock, Feather, Lock, Sun, Moon, Pause, Leaf,
@@ -143,13 +144,13 @@ export default function ValueGapApp() {
   };
   const resume = project?.phases.flatMap((ph) => ph.tasks).find((t) => t.started && !t.done);
   const completionProject = data.projects.find((p) => p.id === data.completionProjectId);
-  const complete = () => {
+  const complete = (spentSec = 0) => {
     if (!current) return;
     const doneAt = new Date().toISOString();
-    const owner = completeTask(data, current.id, today, doneAt).projects.find((p) => p.id === currentProject?.id);
+    const owner = completeTask(data, current.id, today, doneAt, spentSec).projects.find((p) => p.id === currentProject?.id);
     const finished = !!owner && isFinished(owner);
     // Nothing continues by itself: the focus view asks what comes next, and a finished project is celebrated.
-    setData((d) => ({ ...completeTask(d, current.id, today, doneAt), completionProjectId: currentProject?.id ?? null, focusTaskId: null, appState: finished ? "GATEWAY" : "ACTIVE_FOCUS" }));
+    setData((d) => ({ ...completeTask(d, current.id, today, doneAt, spentSec), completionProjectId: currentProject?.id ?? null, focusTaskId: null, appState: finished ? "GATEWAY" : "ACTIVE_FOCUS" }));
     setSelected(null); setLoopClosed(false);
     if (finished && owner) setCelebrateId(owner.id); else setStepDone({ title: current.title, projectId: owner?.id ?? null });
   };
@@ -271,7 +272,7 @@ export default function ValueGapApp() {
           />
         )}
         {!session && !celebrated && !page && !overviewProject && data.appState === "INTAKE" && (
-          <Intake
+          <Intake history={data}
             askGreeting={!hasContent && data.greeting === null} onGreeting={(greeting) => setData((d) => ({ ...d, greeting }))}
             areas={data.areas} onAddArea={addArea}
             canCancel={data.projects.length > 0 || data.routines.length > 0}
@@ -317,7 +318,7 @@ export default function ValueGapApp() {
             }) : d)}
             onComplete={complete} onBack={() => go("GATEWAY")}
             onNote={(note) => updateTasks((t) => (t.id === current.id ? { ...t, resumeNote: note.trim() } : t))}
-            onPark={(note) => { updateTasks((t) => t.id === current.id ? parkTask(t, note) : t); setSelected(null); setData((d) => ({ ...d, focusTaskId: null, appState: "GATEWAY" })); }}
+            onPark={(note, spentSec) => { updateTasks((t) => t.id === current.id ? parkTask(t, note, spentSec) : t); setSelected(null); setData((d) => ({ ...d, focusTaskId: null, appState: "GATEWAY" })); }}
           />
         )}
         {!session && !celebrated && !page && !overviewProject && data.appState === "ACTIVE_FOCUS" && !stepDone && !current && (
@@ -374,7 +375,7 @@ export default function ValueGapApp() {
 }
 
 /* ---------------- Screen 1: Intake ---------------- */
-function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea, askGreeting, onGreeting }: { onApprove: (p: Project, focus: boolean) => void; canCancel: boolean; onCancel: () => void; onIdea: (t: string) => void; areas: Area[]; onAddArea: (name: string) => string; askGreeting: boolean; onGreeting: (greeting: string) => void }) {
+function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea, askGreeting, onGreeting, history }: { history: AppData; onApprove: (p: Project, focus: boolean) => void; canCancel: boolean; onCancel: () => void; onIdea: (t: string) => void; areas: Area[]; onAddArea: (name: string) => string; askGreeting: boolean; onGreeting: (greeting: string) => void }) {
   const [greet, setGreet] = useState(GREETINGS[0] ?? "");
   const [areaId, setAreaId] = useState<string | null>(null);
   const [links, setLinks] = useState<ResourceLink[]>([]);
@@ -395,6 +396,12 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea, askG
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
   void onIdea;
+  // Counted on this device from numbers alone; it only leaves the browser when the user has switched it on.
+  const [hasKey, setHasKey] = useState(false);
+  const [shareTime, setShareTime] = useState(false);
+  useEffect(() => { setHasKey(!!getOpenAIKey()); setShareTime(loadShareTime()); }, [step]);
+  const stats = timeHistory(history, areaId);
+  const timeLine = stats ? timeHistoryLine(stats) : "";
   const build = async (useAi: boolean) => {
     const domainLabel = domain === DOMAINS.length - 1 && domainCustom.trim() ? `${tr("Other")} (${domainCustom.trim()})` : plain(DOMAINS[domain ?? 0] ?? "");
     const context = `${tr("Life area")}: ${domainLabel} · ${tr("Current state")}: ${currentState.trim() || tr("unknown")} · ${tr("Daily energy")}: ${plain(BANDWIDTH[bandwidth ?? 0] ?? "")} · ${tr("Drive")}: ${plain(DRIVES[drive ?? 0] ?? "")} · ${tr("Priority")}: ${priority}/10 · ${tr("Pitfall")}: ${plain(PITFALLS[pitfall ?? 0] ?? "")}`;
@@ -405,7 +412,7 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea, askG
     if (useAi) {
       setAiLoading(true);
       try {
-        const r = await generatePlanWithOpenAI(`${tr("Brain dump")}:\n${dump}\n\n${context}\n${tr("My own first micro-step")}: ${micro.trim()}${deadline ? `\n${tr("Target date")}: ${deadline}` : ""}`);
+        const r = await generatePlanWithOpenAI(`${tr("Brain dump")}:\n${dump}\n\n${context}\n${tr("My own first micro-step")}: ${micro.trim()}${deadline ? `\n${tr("Target date")}: ${deadline}` : ""}${shareTime && timeLine ? `\n${timeLine}` : ""}`);
         phases = r.phases; if (r.title) title = r.title;
       } catch (e) {
         const k = e instanceof PlanError ? e.kind : "network";
@@ -561,6 +568,26 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea, askG
         <p className="mt-8 text-sm font-medium">{tr("Target date (optional)")}</p>
         <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} aria-label={tr("Target date")}
           className="mt-2 rounded-xl border bg-card px-4 py-3 text-sm outline-hidden focus:ring-2 focus:ring-ring" />
+        {hasKey && (
+          <div className={`${card} mt-8 p-6`}>
+            <p className={eyebrow}>{tr("Your time history")}</p>
+            {timeLine ? (
+              <>
+                <label className="mt-4 flex items-start gap-3">
+                  <input type="checkbox" checked={shareTime} onChange={(e) => { setShareTime(e.target.checked); saveShareTime(e.target.checked); }} className="mt-1 h-4 w-4 shrink-0 accent-foreground" />
+                  <span className="min-w-0">
+                    <span className="block font-medium">{tr("Let the AI plan with my real pace")}</span>
+                    <span className="mt-1 block text-sm text-muted-foreground">{tr("Counted on this device. Only numbers are sent – no project names, steps or notes.")}</span>
+                  </span>
+                </label>
+                <p className="mt-5 text-xs text-muted-foreground">{shareTime ? tr("Exactly this line is sent with your plan:") : tr("Exactly this line would be sent. Right now nothing is sent:")}</p>
+                <p data-testid="time-line" className="mt-2 rounded-xl border bg-background p-4 text-sm leading-relaxed">{timeLine}</p>
+              </>
+            ) : (
+              <p className="mt-3 text-sm text-muted-foreground">{tr("Nothing measured yet. Ypper now keeps the time of your focus and work sessions, so your next plan can build on your real pace.")}</p>
+            )}
+          </div>
+        )}
         <div className="mt-12 flex flex-wrap items-center justify-between gap-4">
           <button className="text-sm text-muted-foreground" onClick={() => setStep("q")}>{tr("Back")}</button>
           <button className={btnPrimary} disabled={!micro.trim() || aiLoading} onClick={() => build(true)}>

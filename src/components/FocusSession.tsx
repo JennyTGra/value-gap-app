@@ -6,10 +6,11 @@ import { LinkBar } from "@/components/LinksEditor";
 import type { ResourceLink, Task } from "@/lib/valuegap";
 import {
   clearStored, clock, FOCUS_TIMER_KEY, isPaused, loadStored, pauseCountdown, playChime, resumeCountdown, saveStored,
-  secondsLeft, startCountdown, type Countdown,
+  elapsedSeconds, secondsLeft, startCountdown, type Countdown,
 } from "@/lib/timer";
 
-type Timer = { length: number; countdown: Countdown };
+/** spent: seconds from earlier countdowns on this step, so changing the length never loses time. */
+type Timer = { length: number; countdown: Countdown; spent: number };
 const STALE = 30 * 60000;
 const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.18em] text-ochre";
 
@@ -17,15 +18,15 @@ const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.18em] text-ochr
 function restore(taskId: string): Timer {
   const now = Date.now();
   const s = loadStored<Timer & { taskId: string }>(FOCUS_TIMER_KEY);
-  if (s && s.taskId === taskId && s.countdown && (isPaused(s.countdown) || (s.countdown.end ?? 0) > now - STALE)) return { length: s.length, countdown: s.countdown };
-  return { length: 5, countdown: startCountdown(5, now) };
+  if (s && s.taskId === taskId && s.countdown && (isPaused(s.countdown) || (s.countdown.end ?? 0) > now - STALE)) return { length: s.length, countdown: s.countdown, spent: s.spent ?? 0 };
+  return { length: 5, countdown: startCountdown(5, now), spent: 0 };
 }
 
 export default function FocusSession({ task, projectTitle, links, heldLinks = [], scratch, setScratch, onSave, onComplete, onBack, onPark, onNote }: {
   task: Task; projectTitle: string; links?: ResourceLink[] | undefined; heldLinks?: ResourceLink[]; scratch: string; setScratch: (s: string) => void;
-  onSave: () => void; onComplete: () => void; onBack: () => void; onPark: (note: string) => void; onNote: (note: string) => void;
+  onSave: () => void; onComplete: (spentSec: number) => void; onBack: () => void; onPark: (note: string, spentSec: number) => void; onNote: (note: string) => void;
 }) {
-  const [{ length, countdown }, setTimer] = useState(() => restore(task.id));
+  const [{ length, countdown, spent }, setTimer] = useState(() => restore(task.id));
   const [, tick] = useState(0);
   const [note, setNote] = useState(task.resumeNote ?? "");
   const [saved, setSaved] = useState(false);
@@ -33,12 +34,13 @@ export default function FocusSession({ task, projectTitle, links, heldLinks = []
   const left = secondsLeft(countdown, Date.now());
   const before = useRef(left);
 
-  const restart = (minutes: number) => setTimer({ length: minutes, countdown: startCountdown(minutes, Date.now()) });
+  const worked = () => spent + elapsedSeconds(length, countdown, Date.now());
+  const restart = (minutes: number) => setTimer({ length: minutes, countdown: startCountdown(minutes, Date.now()), spent: worked() });
   // Pausing only stops the clock: the step stays open and nothing is left behind.
   const togglePause = () => setTimer((t) => ({ ...t, countdown: paused ? resumeCountdown(t.countdown, Date.now()) : pauseCountdown(t.countdown, Date.now()) }));
-  const finish = () => { clearStored(FOCUS_TIMER_KEY); onComplete(); };
+  const finish = () => { clearStored(FOCUS_TIMER_KEY); onComplete(worked()); };
 
-  useEffect(() => { saveStored(FOCUS_TIMER_KEY, { taskId: task.id, length, countdown }); }, [task.id, length, countdown]);
+  useEffect(() => { saveStored(FOCUS_TIMER_KEY, { taskId: task.id, length, countdown, spent }); }, [task.id, length, countdown, spent]);
   useEffect(() => {
     if (paused) return;
     const i = setInterval(() => tick((n) => n + 1), 250);
@@ -89,7 +91,7 @@ export default function FocusSession({ task, projectTitle, links, heldLinks = []
       </div>
       <div className="mt-10 flex flex-wrap justify-center gap-3">
         <Button variant="ghost" size="lg" className="h-11 px-5 text-sm text-muted-foreground" onClick={onBack}>{tr("Back")}</Button>
-        <Button variant="outline" size="lg" className="h-11 px-6 text-sm" onClick={() => { clearStored(FOCUS_TIMER_KEY); onPark(note); }}>{tr("Stop here for now")}</Button>
+        <Button variant="outline" size="lg" className="h-11 px-6 text-sm" onClick={() => { clearStored(FOCUS_TIMER_KEY); onPark(note, worked()); }}>{tr("Stop here for now")}</Button>
         {left > 0 && <Button size="lg" className="h-11 px-6 text-sm" onClick={finish}><Check /> {tr("Complete the step")}</Button>}
       </div>
     </section>

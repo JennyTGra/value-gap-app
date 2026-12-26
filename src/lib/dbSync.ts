@@ -32,7 +32,7 @@ export async function loadAppData(): Promise<AppData> {
       phases: phases.filter((p) => p.ambitionId === a.id).sort((x, y) => x.order - y.order).map((p) => ({
         id: p.id, title: p.title,
         tasks: steps.filter((s) => s.phaseId === p.id).sort((x, y) => x.order - y.order).map((s) => ({
-          id: s.id, title: s.title, minutes: s.minutes, done: s.done === 1, doneAt: s.doneAt, deferUntil: s.deferUntil, started: s.started, resumeNote: s.resumeNote,
+          id: s.id, title: s.title, minutes: s.minutes, done: s.done === 1, doneAt: s.doneAt, deferUntil: s.deferUntil, started: s.started, resumeNote: s.resumeNote, spentSec: s.spentSec,
         })),
       })),
     })) as unknown as Project[];
@@ -73,7 +73,7 @@ export async function saveAppData(d: AppData): Promise<void> {
       phases.push({ id: ph.id, ambitionId: p.id, title: ph.title, order: i });
       ph.tasks.forEach((t, j) => steps.push({
         id: t.id, ambitionId: p.id, phaseId: ph.id, title: t.title, minutes: t.minutes, order: j,
-        done: t.done ? 1 : 0, doneAt: t.doneAt, deferUntil: t.deferUntil, started: t.started, resumeNote: t.resumeNote,
+        done: t.done ? 1 : 0, doneAt: t.doneAt, deferUntil: t.deferUntil, started: t.started, resumeNote: t.resumeNote, spentSec: t.spentSec,
       }));
     });
   });
