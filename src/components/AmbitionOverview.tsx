@@ -32,6 +32,9 @@ export default function AmbitionOverview(props: {
   onRemoveNote: (id: string) => void;
   onArchive: (archived: boolean) => void;
   onDelete: () => void;
+  onToggleStep: (taskId: string, done: boolean) => void;
+  tools: AppData["tools"];
+  onTools: (tools: AppData["tools"]) => void;
 }) {
   const { data, project: p, today } = props;
   const [editing, setEditing] = useState(false);
@@ -71,7 +74,7 @@ export default function AmbitionOverview(props: {
               <div className="pt-4">
                 <p className={label}>{tr("Work tools & links")}</p>
                 <p className="mb-4 mt-1 text-xs text-muted-foreground">{tr("Apps and pages you use in the project, e.g. Notion or Obsidian.")}</p>
-                <LinksEditor links={links} onChange={setLinks} auto={autoOpen} onAuto={setAutoOpen} />
+                <LinksEditor links={links} onChange={setLinks} auto={autoOpen} onAuto={setAutoOpen} library={props.tools} onLibrary={props.onTools} />
               </div>
               <div className="pt-4">
                 <p className={label}>{tr("Phases and steps")}</p>
@@ -138,7 +141,7 @@ export default function AmbitionOverview(props: {
 
         {!editing && <section className="rounded-xl border bg-card p-7">
           <h2 className={label}>{tr("The whole plan (4 phases)")}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{tr("Open a phase to see its steps. Choose Edit at the top to change them.")}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{tr("Open a phase and check off what you have done, in any order. Choose Edit at the top to change the steps.")}</p>
           <div className="mt-3 divide-y">
             {p.phases.map((ph, i) => {
               const v = pct(ph);
@@ -151,10 +154,12 @@ export default function AmbitionOverview(props: {
                   </summary>
                   <ul className="mt-3 grid gap-2 pb-1 pl-1 text-sm text-muted-foreground sm:grid-cols-2">
                     {ph.tasks.map((t) => (
-                      <li key={t.id} className="flex items-start gap-2">
-                        {/* A plain list: a check for what is done, a dot for what is left. Nothing here is clickable. */}
-                        {t.done ? <Check size={14} className="mt-1 shrink-0 text-success-deep" /> : <span className="mx-[5px] mt-2.5 h-1 w-1 shrink-0 rounded-full bg-muted-foreground" />}
-                        <span className={`min-w-0 ${t.done ? "" : "text-foreground"}`}>{t.title}{t.done && <span className="sr-only"> ({tr("Completed")})</span>}</span>
+                      <li key={t.id}>
+                        {/* Any step can be checked off, in any order; a check made by mistake is undone with one more click. */}
+                        <button type="button" role="checkbox" aria-checked={!!t.done} onClick={() => props.onToggleStep(t.id, !t.done)} className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5 rounded-lg py-1 text-left hover:text-foreground">
+                          <span className={`mt-0.5 grid h-[18px] w-[18px] place-items-center rounded-md border ${t.done ? "border-success bg-success-soft text-success-deep" : "bg-background"}`}>{t.done && <Check size={12} />}</span>
+                          <span className={`min-w-0 ${t.done ? "" : "text-foreground"}`}>{t.title}{t.started && !t.done && <span className="ml-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ochre">{tr("Started")}</span>}</span>
+                        </button>
                       </li>
                     ))}
                     {!ph.tasks.length && <li>{tr("No steps in this phase yet.")}</li>}
@@ -250,7 +255,7 @@ function HistoryCard({ data, today, taskNames, ambitionId }: { data: AppData; to
             return items.map((x, i) => (
               <li key={d + i} className="flex gap-3">
                 <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-sand-deep" />
-                <span><span className="font-medium">{dayLabel(d)}:</span> {/^(Dök upp|Du dök upp|Showed up|You showed up)/.test(x.taskName ?? "") ? x.taskName : tr('Completed the micro-step "{name}"', { name: x.taskName ?? "" })}</span>
+                <span><span className="font-medium">{dayLabel(d)}:</span> {/^(Dök upp|Du dök upp|Showed up|You showed up|Worked \d|Jobbade \d)/.test(x.taskName ?? "") ? x.taskName : tr('Completed the micro-step "{name}"', { name: x.taskName ?? "" })}</span>
               </li>
             ));
           if (d === today) return [];

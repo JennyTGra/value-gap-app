@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 /** A countdown that survives navigation: it stores when it ends, or how much is left while paused. */
 export type Countdown = { end: number | null; pausedLeft: number | null };
 
@@ -21,10 +23,19 @@ export const resumeCountdown = (c: Countdown, now: number): Countdown =>
 
 export const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
+/** The quiet way to tell the time: whole minutes, never ticking seconds. */
+export const calmClock = (s: number): string =>
+  s <= 0 ? tr("Time is up") : s < 60 ? tr("Less than a minute left") : tr("About {n} min left", { n: Math.round(s / 60) });
+
+/** How much of the countdown has passed, from 0 to 1. */
+export const progressOf = (lengthMinutes: number, left: number): number =>
+  lengthMinutes > 0 ? Math.min(1, Math.max(0, 1 - left / (lengthMinutes * 60))) : 1;
+
 /* ---------- Kept only in this browser, outside the app-data sync ---------- */
 export const FOCUS_TIMER_KEY = "ypper_focus_timer";
 export const WORK_SESSION_KEY = "ypper_work_session";
 export const CHIME_KEY = "ypper_session_chime";
+export const EXACT_CLOCK_KEY = "ypper_exact_clock";
 
 export function loadStored<T>(key: string): T | null {
   try {

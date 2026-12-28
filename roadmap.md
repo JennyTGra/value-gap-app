@@ -15,3 +15,4 @@
 - [x] Planning Lab: isolerad testflik med tre forskningsbaserade spår, detaljerad intake och redigerbar 4-fasplan.
 - [x] Testfeedback 2: paus utan avbrott, val efter varje steg, flikar öppnas en gång, Ambitionsöversikt som egen sida, flytta steg mellan faser, lugnare dagens vy, hälsning, firande vid klart projekt.
 - [x] Tidshistorik: faktisk tid på fokuspass och en anonym sifferrad som användaren själv kan skicka med en ny AI-plan.
+- [x] Testfeedback 3: avskalat fokuspass med lugn klocka och verktyg under timern, minnesanteckning vid 00:00, loggad ansträngning, påbörjat-status direkt, bocka av valfritt steg, tydlig paus i dagens vy, Mina verktyg, kort ingång för mindre projekt i ett område.

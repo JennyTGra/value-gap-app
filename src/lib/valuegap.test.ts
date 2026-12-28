@@ -192,7 +192,7 @@ describe("areas and today's 2-second choice", () => {
   });
 });
 
-import { cleanLinks, linkLabel, linksToOpen, normalizeLink, moveStep, overviewGroups, removeProject, priorityQuestion, greetingOf, GREETINGS } from "./valuegap";
+import { cleanLinks, linkLabel, linksToOpen, normalizeLink, moveStep, overviewGroups, removeProject, greetingOf, GREETINGS, beginTask, logEffort, effortLog, saveTool, dropTool, inLibrary, addFromLibrary } from "./valuegap";
 
 describe("work tools on projects and routines", () => {
   it("accepts web addresses and app addresses such as obsidian://", () => {
@@ -254,10 +254,39 @@ describe("test feedback: moving steps, finished projects and the importance ques
     expect(after.activeId).toBeNull();
     expect(after.historyLog).toHaveLength(1);
   });
-  it("the importance follow-up names the chosen number and never compares a number with itself", () => {
-    expect(priorityQuestion(8)).toBe("Why did you choose 8 and not 2?");
-    expect(priorityQuestion(2)).toBe("Why did you choose 2 and not 1?");
-    expect(priorityQuestion(1)).toBe("What would need to change for this to become a 2?");
+  it("a step is marked as started the moment it is opened", () => {
+    expect(beginTask({ id: "s", title: "Skriv", minutes: 5 }).started).toBe(true);
+    expect(beginTask({ id: "s", title: "Skriv", minutes: 5, done: true }).started).toBeUndefined();
+  });
+  it("logs the effort on a step that was not finished: the step stays open and the minutes count", () => {
+    const p = generatePlan("Textserien", 0, 1, false);
+    const step = p.phases[0]!.tasks[0]!;
+    const after = logEffort({ ...emptyData, projects: [p] }, step.id, " mitt i stycke tre ", 25 * 60, "2026-12-28");
+    const kept = after.projects[0]!.phases[0]!.tasks[0]!;
+    expect(kept).toMatchObject({ done: false, started: true, resumeNote: "mitt i stycke tre", spentSec: 1500 });
+    expect(after.historyLog).toEqual([{ date: "2026-12-28", status: "COMPLETED", taskName: `Worked 25 min on ${step.title}`, ambitionId: p.id }]);
+    expect(effortLog("Skriv", 12)).toBe("Worked 12 min on Skriv");
+    // Less than a minute keeps the step open without a line in the log.
+    expect(logEffort({ ...emptyData, projects: [p] }, step.id, "", 20, "2026-12-28").historyLog).toEqual([]);
+  });
+  it("any step can be checked off, not only the next one in line", () => {
+    const p = generatePlan("Boken", 0, 1, false);
+    const late = p.phases[2]!.tasks[1]!;
+    const after = completeTask({ ...emptyData, projects: [p] }, late.id, "2026-12-28", "2026-12-28T10:00:00Z");
+    expect(after.projects[0]!.phases[2]!.tasks[1]!.done).toBe(true);
+    expect(after.projects[0]!.phases[0]!.tasks.every((t) => !t.done)).toBe(true);
+    expect(after.historyLog.at(-1)).toMatchObject({ taskName: late.title, ambitionId: p.id });
+  });
+  it("keeps the user's own tools once each and adds one to a project with a single click", () => {
+    const notion = { id: "a", title: "Notion", url: "https://notion.so/x" };
+    const tools = saveTool(saveTool([], notion), { ...notion, id: "b" });
+    expect(tools.map((t) => t.url)).toEqual(["https://notion.so/x"]);
+    expect(inLibrary(tools, notion.url)).toBe(true);
+    expect(saveTool(tools, { id: "c", title: "", url: "javascript:alert(1)" })).toBe(tools);
+    const links = addFromLibrary([], tools[0]!);
+    expect(links).toMatchObject([{ title: "Notion", url: "https://notion.so/x" }]);
+    expect(addFromLibrary(links, tools[0]!)).toBe(links);
+    expect(dropTool(tools, notion.url)).toEqual([]);
   });
   it("greets with the user's own words, or the first suggestion until they choose", () => {
     expect(greetingOf({ greeting: null })).toBe(GREETINGS[0]);

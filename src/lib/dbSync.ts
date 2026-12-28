@@ -1,7 +1,7 @@
 import { db, type Ambition, type DbPhase, type MicroStep, type Note, type HistoryEntry } from "./db";
 import { emptyData, STORAGE_KEY, type AppData, type Project } from "./valuegap";
 
-const META_KEYS = ["activeId", "appState", "scratchpad", "snoozeUntil", "lastOpenDate", "focusTaskId", "completionProjectId", "routines", "sessions", "routineDone", "areas", "greeting"] as const;
+const META_KEYS = ["activeId", "appState", "scratchpad", "snoozeUntil", "lastOpenDate", "focusTaskId", "completionProjectId", "routines", "sessions", "routineDone", "areas", "greeting", "tools"] as const;
 
 /** Load app data from IndexedDB; on first run, migrate from the old localStorage blob. */
 export async function loadAppData(): Promise<AppData> {
@@ -53,6 +53,7 @@ export async function loadAppData(): Promise<AppData> {
     routineDone: (m["routineDone"] as AppData["routineDone"]) ?? emptyData.routineDone,
     areas: (m["areas"] as AppData["areas"]) ?? [],
     greeting: (m["greeting"] as string | null) ?? null,
+    tools: (m["tools"] as AppData["tools"]) ?? [],
     historyLog: history.map((h) => ({ date: h.date, status: h.status, taskName: h.taskName, ambitionId: h.ambitionId })),
     ideas: notes.filter((n) => n.kind === "idea").sort(byOrder).map((n) => ({ id: n.id, text: n.text, date: n.date })),
     scratchpadBank: notes.filter((n) => n.kind === "note").sort(byOrder).map((n) => ({ id: n.id, text: n.text, date: n.date, project: n.project, ambitionId: n.ambitionId })),

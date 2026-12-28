@@ -2,7 +2,7 @@ import { LANGUAGES, loadLang, locale, setLang, tr, type Lang } from "@/lib/i18n"
 import { useEffect, useMemo, useState } from "react";
 import { loadAppData, saveAppData } from "@/lib/dbSync";
 import AmbitionOverview from "@/components/AmbitionOverview";
-import FocusSession, { StepDone } from "@/components/FocusSession";
+import FocusSession, { StepDone, StepParked } from "@/components/FocusSession";
 import OverviewPage, { ProjectCelebration } from "@/components/OverviewPage";
 import GreetingPicker from "@/components/GreetingPicker";
 import { Button } from "@/components/ui/button";
@@ -29,10 +29,10 @@ import {
 import {
   type AppData, type AppState, type Project, type Task, type LogEntry,
   emptyData, generatePlan, todaysChoices, shouldTriggerPanic,
-  todayKey, addDays, closeDays, openingView, currentPhaseIndex, uid, parkTask, addReflection,
+  todayKey, addDays, closeDays, openingView, currentPhaseIndex, uid, beginTask, logEffort, addReflection,
   type Routine, completeTask, reopenTask, toggleRoutineStep, closeSession, routinesDue, doneRoutineIds, sessionTracks, routineTrackId, swapTasks, setRoutineStepNote,
   type Area, todayOptions, removeArea, type ResourceLink, cleanLinks, linksToOpen,
-  isFinished, removeProject, priorityQuestion, greetingOf, GREETINGS,
+  isFinished, removeProject, greetingOf, GREETINGS,
 } from "@/lib/valuegap";
 
 const card = "rounded-xl border bg-card";
@@ -64,6 +64,8 @@ export default function ValueGapApp() {
   // A step was just checked off in the focus session: wait for the user's choice before anything continues.
   const [stepDone, setStepDone] = useState<{ title: string; projectId: string | null } | null>(null);
   const [celebrateId, setCelebrateId] = useState<string | null>(null);
+  // The user stopped on a step without finishing it: the effort is named before anything else happens.
+  const [parked, setParked] = useState<{ title: string; minutes: number; projectTitle: string } | null>(null);
   // The Planning Lab sandbox covers the main view while open; it keeps its own state.
   const [lab, setLab] = useState(false);
   const [session, setSession] = useState<{ track: string | null; resume: boolean } | null>(null);
@@ -118,7 +120,7 @@ export default function ValueGapApp() {
     list.map((x) => { if (x.id !== id) return x; const { areaId: _old, ...rest } = x; return (areaId ? { ...rest, areaId } : rest) as T; });
   const toggleRoutine = (stepId: string, title: string) => setData((d) => toggleRoutineStep(d, stepId, title, today));
   /** Leave whatever sits on top of the main views. */
-  const leave = () => { setLab(false); setSession(null); setOverviewId(null); setPage(null); setCelebrateId(null); setStepDone(null); };
+  const leave = () => { setLab(false); setSession(null); setOverviewId(null); setPage(null); setCelebrateId(null); setStepDone(null); setParked(null); };
   const openSession = (track?: string | null, resume = false) => { leave(); setMenuOpen(false); setSession({ track: track ?? project?.id ?? null, resume }); window.scrollTo(0, 0); };
   const routineNote = (routineId: string, stepId: string, note: string) => setData((d) => setRoutineStepNote(d, routineId, stepId, note));
   // A session left mid-way (menu, reload) stays stored, so today's view can offer the way back.
@@ -140,7 +142,15 @@ export default function ValueGapApp() {
     leave(); setSelected(id); setLoopClosed(false);
     // Opened straight from the click, so the browser lets the tools through. Tools already opened in this visit stay as they are.
     setHeldLinks(openLinks(linksToOpen(data.projects.find((p) => p.id === ambitionId), openedLinks())));
-    setData((d) => ({ ...d, activeId: ambitionId, focusTaskId: id, appState: "ACTIVE_FOCUS", projects: d.projects.map((p) => p.id === ambitionId ? { ...p, paused: false } : p) }));
+    setData((d) => ({ ...d, activeId: ambitionId, focusTaskId: id, appState: "ACTIVE_FOCUS", projects: d.projects.map((p) => p.id === ambitionId ? { ...p, paused: false, phases: p.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => (t.id === id ? beginTask(t) : t)) })) } : p) }));
+  };
+  /** Check off any step, in any order, or undo a check. Finishing the last one celebrates the project. */
+  const toggleStep = (id: string, done: boolean) => {
+    if (!done) { setData((d) => reopenTask(d, id, today)); return; }
+    const doneAt = new Date().toISOString();
+    const owner = completeTask(data, id, today, doneAt).projects.find((p) => p.phases.some((ph) => ph.tasks.some((t) => t.id === id)));
+    setData((d) => completeTask(d, id, today, doneAt));
+    if (owner && isFinished(owner)) { leave(); setCelebrateId(owner.id); window.scrollTo(0, 0); }
   };
   const resume = project?.phases.flatMap((ph) => ph.tasks).find((t) => t.started && !t.done);
   const completionProject = data.projects.find((p) => p.id === data.completionProjectId);
@@ -258,6 +268,7 @@ export default function ValueGapApp() {
             onDelete={() => deleteProject(overviewProject.id)}
             onAddNote={(text) => setData((d) => ({ ...d, scratchpadBank: [{ id: uid(), date: today, text, ambitionId: overviewProject.id, project: overviewProject.title }, ...d.scratchpadBank] }))}
             onRemoveNote={(id) => setData((d) => ({ ...d, scratchpadBank: d.scratchpadBank.filter((i) => i.id !== id) }))}
+            onToggleStep={toggleStep} tools={data.tools} onTools={(tools) => setData((d) => ({ ...d, tools }))}
           />
         )}
         {!session && !celebrated && !overviewProject && page === "overview" && (
@@ -274,11 +285,11 @@ export default function ValueGapApp() {
         {!session && !celebrated && !page && !overviewProject && data.appState === "INTAKE" && (
           <Intake history={data}
             askGreeting={!hasContent && data.greeting === null} onGreeting={(greeting) => setData((d) => ({ ...d, greeting }))}
-            areas={data.areas} onAddArea={addArea}
+            areas={data.areas} onAddArea={addArea} tools={data.tools} onTools={(tools) => setData((d) => ({ ...d, tools }))}
             canCancel={data.projects.length > 0 || data.routines.length > 0}
             onCancel={() => go("GATEWAY")}
             onIdea={addIdea}
-            onApprove={(p, focus) => { const first = p.phases[0]?.tasks[0]; if (focus) setHeldLinks(openLinks(linksToOpen(p, openedLinks()))); setSelected(focus ? first?.id ?? null : null); setData((d) => ({ ...d, projects: [...d.projects, p], activeId: p.id, focusTaskId: focus ? first?.id ?? null : null, appState: focus ? "ACTIVE_FOCUS" : "GATEWAY" })); }}
+            onApprove={(p, focus) => { const first = p.phases[0]?.tasks[0]; if (focus) setHeldLinks(openLinks(linksToOpen(p, openedLinks()))); setSelected(focus ? first?.id ?? null : null); setData((d) => ({ ...d, projects: [...d.projects, focus && first ? { ...p, phases: p.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => (t.id === first.id ? beginTask(t) : t)) })) } : p], activeId: p.id, focusTaskId: focus ? first?.id ?? null : null, appState: focus ? "ACTIVE_FOCUS" : "GATEWAY" })); }}
           />
         )}
         {!session && !celebrated && !page && !overviewProject && data.appState === "GATEWAY" && (
@@ -300,15 +311,22 @@ export default function ValueGapApp() {
             pendingSession={pendingSession} onResumeSession={() => openSession(null, true)}
             onDropSession={() => { clearStored(WORK_SESSION_KEY); setPendingSession(null); }}
             onRoutines={() => { setMenuTab("routines"); setMenuOpen(true); }}
+            onToggleStep={toggleStep} onPause={(id) => setPaused(id, true)} onStartProject={(id) => { setPaused(id, false); setSelected(null); }}
           />
         )}
-        {!session && !celebrated && !page && !overviewProject && data.appState === "ACTIVE_FOCUS" && stepDone && (
+        {!session && !celebrated && !page && !overviewProject && data.appState === "ACTIVE_FOCUS" && parked && (
+          <StepParked title={parked.title} minutes={parked.minutes} projectTitle={parked.projectTitle}
+            onToday={() => { setParked(null); go("GATEWAY"); window.scrollTo(0, 0); }}
+            onDone={() => { setParked(null); go("COMPLETION_REST"); window.scrollTo(0, 0); }}
+          />
+        )}
+        {!session && !celebrated && !page && !overviewProject && data.appState === "ACTIVE_FOCUS" && !parked && stepDone && (
           <StepDone doneTitle={stepDone.title} projectTitle={stepDoneProject?.title ?? ""} next={todaysChoices(stepDoneProject, today)[0]}
             onNext={() => { const task = todaysChoices(stepDoneProject, today)[0]; if (task && stepDoneProject) startTask(task.id, stepDoneProject.id); }}
             onDone={() => { setStepDone(null); go("COMPLETION_REST"); window.scrollTo(0, 0); }}
           />
         )}
-        {!session && !celebrated && !page && !overviewProject && data.appState === "ACTIVE_FOCUS" && !stepDone && current && (
+        {!session && !celebrated && !page && !overviewProject && data.appState === "ACTIVE_FOCUS" && !parked && !stepDone && current && (
           <FocusSession key={current.id}
             task={current} projectTitle={currentProject?.title ?? ""} links={currentProject?.links} heldLinks={heldLinks} scratch={data.scratchpad}
             setScratch={(s) => setData((d) => ({ ...d, scratchpad: s }))}
@@ -318,10 +336,15 @@ export default function ValueGapApp() {
             }) : d)}
             onComplete={complete} onBack={() => go("GATEWAY")}
             onNote={(note) => updateTasks((t) => (t.id === current.id ? { ...t, resumeNote: note.trim() } : t))}
-            onPark={(note, spentSec) => { updateTasks((t) => t.id === current.id ? parkTask(t, note, spentSec) : t); setSelected(null); setData((d) => ({ ...d, focusTaskId: null, appState: "GATEWAY" })); }}
+            onPark={(note, spentSec) => {
+              setParked({ title: current.title, minutes: Math.round(Math.max(0, spentSec) / 60), projectTitle: currentProject?.title ?? "" });
+              setSelected(null);
+              setData((d) => ({ ...logEffort(d, current.id, note, spentSec, today), focusTaskId: null, completionProjectId: currentProject?.id ?? d.completionProjectId }));
+              window.scrollTo(0, 0);
+            }}
           />
         )}
-        {!session && !celebrated && !page && !overviewProject && data.appState === "ACTIVE_FOCUS" && !stepDone && !current && (
+        {!session && !celebrated && !page && !overviewProject && data.appState === "ACTIVE_FOCUS" && !parked && !stepDone && !current && (
           <p className="text-center text-muted-foreground">{tr("No step is selected right now.")}</p>
         )}
         {!session && !celebrated && !page && !overviewProject && data.appState === "COMPLETION_REST" && (
@@ -345,6 +368,7 @@ export default function ValueGapApp() {
           onNew={newAmbition}
           onOverview={() => { leave(); setPage("overview"); setMenuOpen(false); setMenuTab(null); window.scrollTo(0, 0); }}
           greeting={greetingOf(data)} onGreeting={(greeting) => setData((d) => ({ ...d, greeting }))}
+          onTools={(tools) => setData((d) => ({ ...d, tools }))}
           onSaveRoutine={(r) => setData((d) => ({ ...d, routines: d.routines.some((x) => x.id === r.id) ? d.routines.map((x) => (x.id === r.id ? r : x)) : [...d.routines, r] }))}
           onRemoveRoutine={(id) => setData((d) => ({ ...d, routines: d.routines.filter((x) => x.id !== id) }))}
           onOpen={(id) => { leave(); setOverviewId(id); setMenuOpen(false); setMenuTab(null); window.scrollTo(0, 0); }}
@@ -375,11 +399,15 @@ export default function ValueGapApp() {
 }
 
 /* ---------------- Screen 1: Intake ---------------- */
-function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea, askGreeting, onGreeting, history }: { history: AppData; onApprove: (p: Project, focus: boolean) => void; canCancel: boolean; onCancel: () => void; onIdea: (t: string) => void; areas: Area[]; onAddArea: (name: string) => string; askGreeting: boolean; onGreeting: (greeting: string) => void }) {
+function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea, askGreeting, onGreeting, history, tools, onTools }: { history: AppData; tools: ResourceLink[]; onTools: (tools: ResourceLink[]) => void; onApprove: (p: Project, focus: boolean) => void; canCancel: boolean; onCancel: () => void; onIdea: (t: string) => void; areas: Area[]; onAddArea: (name: string) => string; askGreeting: boolean; onGreeting: (greeting: string) => void }) {
   const [greet, setGreet] = useState(GREETINGS[0] ?? "");
   const [areaId, setAreaId] = useState<string | null>(null);
   const [links, setLinks] = useState<ResourceLink[]>([]);
   const [autoOpen, setAutoOpen] = useState(true);
+  // A smaller project inside an area skips the big questions; the full intake is one click away.
+  const [light, setLight] = useState(true);
+  const areaName = areas.find((a) => a.id === areaId)?.name;
+  const small = light && !!areaName;
   const [step, setStep] = useState<"greet" | "dump" | "domain" | "q" | "context" | "plan">(askGreeting ? "greet" : "dump");
   const [dump, setDump] = useState("");
   const [domain, setDomain] = useState<number | null>(null);
@@ -404,8 +432,8 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea, askG
   const timeLine = stats ? timeHistoryLine(stats) : "";
   const build = async (useAi: boolean) => {
     const domainLabel = domain === DOMAINS.length - 1 && domainCustom.trim() ? `${tr("Other")} (${domainCustom.trim()})` : plain(DOMAINS[domain ?? 0] ?? "");
-    const context = `${tr("Life area")}: ${domainLabel} · ${tr("Current state")}: ${currentState.trim() || tr("unknown")} · ${tr("Daily energy")}: ${plain(BANDWIDTH[bandwidth ?? 0] ?? "")} · ${tr("Drive")}: ${plain(DRIVES[drive ?? 0] ?? "")} · ${tr("Priority")}: ${priority}/10 · ${tr("Pitfall")}: ${plain(PITFALLS[pitfall ?? 0] ?? "")}`;
-    const base = generatePlan(dump, 0, 1, pitfall === 0);
+    const context = small ? `${tr("Area")}: ${areaName}` : `${tr("Life area")}: ${domainLabel} · ${tr("Current state")}: ${currentState.trim() || tr("unknown")} · ${tr("Daily energy")}: ${plain(BANDWIDTH[bandwidth ?? 0] ?? "")} · ${tr("Drive")}: ${plain(DRIVES[drive ?? 0] ?? "")} · ${tr("Priority")}: ${priority}/10 · ${tr("Pitfall")}: ${plain(PITFALLS[pitfall ?? 0] ?? "")}`;
+    const base = generatePlan(dump, 0, 1, !small && pitfall === 0);
     let phases = base.phases;
     let title = base.title;
     setAiError("");
@@ -425,7 +453,7 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea, askG
       setAiLoading(false);
     }
     phases = phases.map((ph, i) => i === 0 && ph.tasks[0] ? { ...ph, tasks: [{ ...ph.tasks[0], title: micro.trim(), minutes: 5 }, ...ph.tasks.slice(1)] } : ph);
-    setPlan({ ...base, title, phases, deadline: deadline || null, context, ...(priority !== null ? { priority } : {}), ...(areaId ? { areaId } : {}), links: cleanLinks(links), autoOpenLinks: autoOpen });
+    setPlan({ ...base, title, phases, deadline: deadline || null, context, ...(!small && priority !== null ? { priority } : {}), ...(areaId ? { areaId } : {}), links: cleanLinks(links), autoOpenLinks: autoOpen });
     setStep("plan");
   };
   const DRIVES = [
@@ -475,7 +503,7 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea, askG
   if (step === "dump") {
     return (
       <section className="animate-fade-up mx-auto max-w-2xl">
-        <p className={eyebrow}>{tr("Step 1 of 4 · Project & ambition")}</p>
+        <p className={eyebrow}>{small ? tr("Step 1 of 2 · Project & ambition") : tr("Step 1 of 4 · Project & ambition")}</p>
         <h1 className={pageTitle + " mt-3"}>{tr("Create your plan")}</h1>
         <p className="mt-8 text-lg font-medium">{tr("What project do you want to create or finish?")}</p>
         <textarea
@@ -486,12 +514,18 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea, askG
         <p className="mt-8 text-sm font-medium">{tr("Area (optional)")}</p>
         <p className="mt-1 text-sm text-muted-foreground">{tr("Group the project with other things that belong together, e.g. Studies.")}</p>
         <div className="mt-3"><AreaPicker areas={areas} value={areaId} onChange={setAreaId} onCreate={onAddArea} /></div>
+        {areaName && (
+          <button type="button" role="switch" aria-checked={light} onClick={() => setLight(!light)} className="mt-4 flex w-full items-center justify-between gap-4 rounded-xl border bg-card px-4 py-3.5 text-left text-sm transition hover:bg-secondary">
+            <span className="min-w-0"><span className="font-medium">{tr("A smaller project in {area}", { area: areaName })}</span><span className="block text-xs text-muted-foreground">{tr("Skip the big questions – just a first step and an optional date.")}</span></span>
+            <span className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${light ? "bg-primary" : "bg-border"}`}><span className={`h-5 w-5 rounded-full bg-card transition-transform ${light ? "translate-x-5" : ""}`} /></span>
+          </button>
+        )}
         <p className="mt-8 text-sm font-medium">{tr("Work tools & links (optional)")}</p>
         <p className="mt-1 text-sm text-muted-foreground">{tr("Apps and pages you use in the project, e.g. a page in Notion or a note in Obsidian.")}</p>
-        <div className="mt-3"><LinksEditor links={links} onChange={setLinks} auto={autoOpen} onAuto={setAutoOpen} /></div>
+        <div className="mt-3"><LinksEditor links={links} onChange={setLinks} auto={autoOpen} onAuto={setAutoOpen} library={tools} onLibrary={onTools} /></div>
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
           {canCancel ? <button className="text-sm text-muted-foreground" onClick={onCancel}>{tr("Cancel")}</button> : <span />}
-          <button className={btnPrimary} disabled={dump.trim().length < 3} onClick={() => setStep("domain")}>
+          <button className={btnPrimary} disabled={dump.trim().length < 3} onClick={() => setStep(small ? "context" : "domain")}>
             {tr("Continue")} <ArrowRight size={16} />
           </button>
         </div>
@@ -543,11 +577,6 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea, askG
             ))}
           </div>
           <div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>{tr("Not that important")}</span><span>{tr("Very important")}</span></div>
-          {priority !== null && (
-            <p className="mt-4 animate-fade-up rounded-xl bg-champagne/40 px-4 py-3 text-sm italic">
-              {priorityQuestion(priority)}
-            </p>
-          )}
         </fieldset>
         <Choice label={tr("What usually stalls your projects before the finish line?")} options={PITFALLS} value={pitfall} onChange={setPitfall} />
         <div className="mt-12 flex items-center justify-between">
@@ -561,7 +590,7 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea, askG
   if (step === "context") {
     return (
       <section className="animate-fade-up mx-auto max-w-2xl">
-        <p className={eyebrow}>{tr("Step 4 of 4 · The first micro-step")}</p>
+        <p className={eyebrow}>{small ? tr("Step 2 of 2 · The first micro-step") : tr("Step 4 of 4 · The first micro-step")}</p>
         <h1 className="mt-3 text-2xl leading-snug sm:text-3xl">{tr("Write a first micro-step (< 5 min) to create immediate momentum")}</h1>
         <input autoFocus value={micro} onChange={(e) => setMicro(e.target.value)} placeholder={tr("e.g. Write a rough heading in the draft")}
           className={`${card} mt-8 w-full px-6 py-5 text-base outline-hidden focus:ring-2 focus:ring-ring`} />
@@ -589,7 +618,7 @@ function Intake({ onApprove, canCancel, onCancel, onIdea, areas, onAddArea, askG
           </div>
         )}
         <div className="mt-12 flex flex-wrap items-center justify-between gap-4">
-          <button className="text-sm text-muted-foreground" onClick={() => setStep("q")}>{tr("Back")}</button>
+          <button className="text-sm text-muted-foreground" onClick={() => setStep(small ? "dump" : "q")}>{tr("Back")}</button>
           <button className={btnPrimary} disabled={!micro.trim() || aiLoading} onClick={() => build(true)}>
             {aiLoading ? <><Loader2 size={16} className="animate-spin" /> {tr("Breaking your ambition down into 4 calm phases…")}</> : <>{tr("Create your plan & see the next step")} <ArrowRight size={16} /></>}
           </button>
@@ -757,7 +786,7 @@ function Completion({ data, today, project, onNext, onReflect, onClose }: { data
 export type Tab = "areas" | "routines" | "archive" | "history" | "settings";
 function SideMenu(props: {
   data: AppData; today: string; initialTab: Tab | null; onClose: () => void; onNew: () => void; onLab: () => void; onOpen: (id: string) => void;
-  onOverview: () => void; greeting: string; onGreeting: (greeting: string) => void;
+  onOverview: () => void; greeting: string; onGreeting: (greeting: string) => void; onTools: (tools: ResourceLink[]) => void;
   onIdea: (t: string) => void; onRemoveIdea: (id: string) => void; onRemoveNote: (id: string) => void;
   onState: (s: AppState) => void; onPanic: () => void; onNudge: () => void; onReset: () => void;
   lang: Lang; onLang: (lang: Lang) => void;
@@ -882,6 +911,10 @@ function SideMenu(props: {
               <Group title={tr("Greeting")}>
                 <p className="text-sm text-muted-foreground">{tr("How do you want Ypper to greet you?")}</p>
                 <GreetingPicker value={props.greeting} onChange={props.onGreeting} />
+              </Group>
+              <Group title={tr("My tools")}>
+                <p className="text-sm text-muted-foreground">{tr("Apps and links you often use. They show up as one-click choices when you create a project.")}</p>
+                <LinksEditor links={data.tools} onChange={props.onTools} />
               </Group>
               <Group title={tr("Show view")}>
                 <div className="flex flex-wrap gap-2">

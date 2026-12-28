@@ -61,6 +61,8 @@ export type AppData = {
   areas: Area[];
   /** The line that meets the user in today's view; null until they have chosen one. */
   greeting: string | null;
+  /** The user's own library of recurring apps and links, added to a project with one click. */
+  tools: ResourceLink[];
 };
 
 export const STORAGE_KEY = "valuegap.v2";
@@ -82,6 +84,7 @@ export const emptyData: AppData = {
   routineDone: { date: "", ids: [] },
   areas: [],
   greeting: null,
+  tools: [],
 };
 
 export const QUESTIONS = {
@@ -151,12 +154,36 @@ export function addSpent(task: Task, seconds: number): Task {
   return seconds > 0 ? { ...task, spentSec: (task.spentSec ?? 0) + Math.round(seconds) } : task;
 }
 
+/** A step counts as started the moment it is opened, so today's view shows it right away. */
+export function beginTask(task: Task): Task {
+  return task.done || task.started ? task : { ...task, started: true };
+}
+
 export function parkTask(task: Task, note: string, spentSec = 0): Task {
   return addSpent({ ...task, started: true, resumeNote: note.trim(), done: false }, spentSec);
 }
 
 export function finishTask(task: Task, doneAt: string, spentSec = 0): Task {
   return addSpent({ ...task, done: true, doneAt, started: false, resumeNote: "" }, spentSec);
+}
+
+/** The work-log line for time given to a step that is not finished yet. */
+export function effortLog(title: string, minutes: number) {
+  return tr("Worked {minutes} min on {title}", { minutes, title });
+}
+
+/**
+ * Stop on a step without finishing it: the step stays open as started, the time is kept on it,
+ * and a sitting of at least a minute is written to the work log. Effort counts, done or not.
+ */
+export function logEffort(d: AppData, taskId: string, note: string, spentSec: number, today: string): AppData {
+  const owner = d.projects.find((p) => p.phases.some((ph) => ph.tasks.some((t) => t.id === taskId && !t.done)));
+  if (!owner) return d;
+  const title = owner.phases.flatMap((ph) => ph.tasks).find((t) => t.id === taskId)?.title ?? "";
+  const minutes = Math.round(Math.max(0, spentSec) / 60);
+  const projects = d.projects.map((p) => p.id !== owner.id ? p : { ...p, phases: p.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => (t.id === taskId ? parkTask(t, note, spentSec) : t)) })) });
+  const historyLog: LogEntry[] = minutes >= 1 ? [...d.historyLog, { date: today, status: "COMPLETED", taskName: effortLog(title, minutes), ambitionId: owner.id }] : d.historyLog;
+  return { ...d, projects, historyLog };
 }
 
 export function addReflection(data: AppData, ambitionId: string | null, text: string, date: string): AppData {
@@ -530,11 +557,20 @@ export function removeProject(d: AppData, id: string): AppData {
   };
 }
 
-/** The follow-up to the 1–10 importance question always names the number that was chosen. */
-export function priorityQuestion(n: number): string {
-  if (n >= 3) return tr("Why did you choose {n} and not 2?", { n });
-  if (n === 2) return tr("Why did you choose 2 and not 1?");
-  return tr("What would need to change for this to become a 2?");
+/* ---------- The user's own tool library ---------- */
+export const inLibrary = (tools: ResourceLink[], url: string) => tools.some((t) => t.url === url);
+
+/** Keep a link for later projects. The same address is never kept twice. */
+export function saveTool(tools: ResourceLink[], link: ResourceLink): ResourceLink[] {
+  const [clean] = cleanLinks([link]);
+  return !clean || inLibrary(tools, clean.url) ? tools : [...tools, { ...clean, id: uid() }];
+}
+
+export const dropTool = (tools: ResourceLink[], url: string) => tools.filter((t) => t.url !== url);
+
+/** One click on a saved tool adds its own copy to the project; a tool already there is not added again. */
+export function addFromLibrary(links: ResourceLink[], tool: ResourceLink): ResourceLink[] {
+  return links.some((l) => l.url === tool.url) ? links : [...links, { id: uid(), title: tool.title, url: tool.url }];
 }
 
 /** Suggested greetings for today's view; the first one is used until the user chooses. */
